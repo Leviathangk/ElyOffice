@@ -222,16 +222,22 @@ fn along(path: &str, p: f32) -> Option<(f32, f32)> {
 
 /// The corners of straight lines; `None` for any other path.
 fn points(path: &str) -> Option<Vec<(f32, f32)>> {
-    let mut points = Vec::new();
+    let mut points: Vec<(f64, f64)> = Vec::new();
     for segment in PathParser::from(path) {
         let (x, y) = match segment.ok()? {
             PathSegment::MoveTo { abs: true, x, y } if points.is_empty() => (x, y),
             PathSegment::LineTo { abs: true, x, y } => (x, y),
+            PathSegment::HorizontalLineTo { abs: true, x } => (x, points.last()?.1),
+            PathSegment::VerticalLineTo { abs: true, y } => (points.last()?.0, y),
             _ => return None,
         };
-        points.push((x as f32, y as f32));
+        points.push((x, y));
     }
-    (!points.is_empty()).then_some(points)
+    (!points.is_empty()).then(|| {
+        (points.iter())
+            .map(|(x, y)| (*x as f32, *y as f32))
+            .collect()
+    })
 }
 
 /// The preset's name without its class.
@@ -442,6 +448,24 @@ mod tests {
         }
         let curve = schedule(&[path(0.0, "M 0 0 C 0 0 1 1 2 2")]);
         assert_eq!(object_look(&curve, &target("7", true), 0.5), Look::SHOWN);
+    }
+
+    #[test]
+    fn a_path_may_go_straight_across_and_down() {
+        for (path, half, end) in [
+            ("M0 0 H0.25 V0.25", (0.25, 0.0), (0.25, 0.25)),
+            ("M0.1 0.2V0.3H0.2", (0.1, 0.3), (0.2, 0.3)),
+            ("M0 0 H0.1 L0.2 0", (0.1, 0.0), (0.2, 0.0)),
+        ] {
+            for (p, want) in [(0.5, half), (1.0, end)] {
+                let seen: (f32, f32) = along(path, p).expect(path);
+                let off = (seen.0 - want.0).hypot(seen.1 - want.1);
+                assert!(off < 1e-5, "{path} at {p}: {seen:?}");
+            }
+        }
+        for path in ["M0 0 h0.25", "M0 0 v0.1", "M0 0 H0.1 Z", "H0.1"] {
+            assert_eq!(along(path, 0.5), None, "{path}");
+        }
     }
 
     /// A letter's path takes it once its turn has come.

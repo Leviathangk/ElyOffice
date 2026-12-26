@@ -389,31 +389,40 @@ mod tests {
         assert_eq!(both[0].look, want);
     }
 
-    /// Two that cut at once both fade throughout.
+    /// The first to cut keeps its shape; others go whole.
     #[test]
-    fn a_filter_beside_another_only_fades() {
+    fn a_filter_beside_an_earlier_one_only_fades() {
         let split = one("ooo-entrance-split", "vertical-out", 2.0, 0.0);
         let wheel = |delay| one("ooo-entrance-wheel", "1", 2.0, delay);
+        let wipe = |delay| one("ooo-entrance-wipe", "from-left", 2.0, delay);
         let letters = |delay| Effect {
             interval: 0.5,
+            by: 2,
             units: 2,
             cells: Arc::new([(1, 1, 1, 1, 0, 0), (3, 1, 1, 1, 0, 0)]),
             ..one("ooo-entrance-fade-in", "", 1.0, delay)
         };
-        for (other, alone) in [
-            (wheel(1.0), false),
-            (wheel(2.0), true),
-            (letters(1.0), false),
-            (letters(2.0), true),
-            (one("ooo-entrance-wipe", "from-left", 2.0, 1.0), false),
-            (one("ooo-exit-wipe", "to-left", 2.0, 1.0), false),
-            (one("ooo-entrance-wipe", "from-left", 2.0, 2.0), true),
+        let (kept, gone) = ([Some("split"); 2], [None; 2]);
+        // As the split comes first in the list, then second.
+        for (other, first, second) in [
+            (wheel(1.0), kept, kept),
+            (wheel(-0.5), [Some("wheel"), None], [Some("wheel"), None]),
+            (letters(1.0), kept, kept),
+            (letters(0.0), gone, gone),
+            (wipe(1.0), kept, kept),
+            (wipe(0.0), kept, gone),
+            (wipe(-0.5), gone, gone),
+            (one("ooo-exit-wipe", "to-left", 2.0, -0.5), gone, gone),
+            (one("ooo-exit-wipe", "to-left", 2.0, -2.0), kept, kept),
         ] {
-            for list in [[split.clone(), other.clone()], [other, split.clone()]] {
-                for t in [0.4, 1.6] {
-                    assert_eq!(seen(&list, "7", t).is_some(), alone, "{list:?} at {t}");
-                }
-                let look = object_look(&schedule(&list), &target("7", false), 0.4);
+            let lists = [[split.clone(), other.clone()], [other, split.clone()]];
+            for (list, want) in lists.into_iter().zip([first, second]) {
+                let runs = schedule(&list);
+                let opens = [0.4, 1.6].map(|t| {
+                    opening(&runs, &target("7", false), t).map(|(run, ..)| kind(&run.preset))
+                });
+                assert_eq!(opens, want, "{list:?}");
+                let look = object_look(&runs, &target("7", false), 0.9);
                 assert!(look.opacity > 0.0 && look.opacity < 1.0, "{look:?}");
             }
         }
@@ -427,8 +436,12 @@ mod tests {
             cells: Arc::default(),
             ..own.clone()
         };
-        for own in [own, filled] {
-            assert_eq!(seen(&[own], "7", 1.0), None);
+        let bare = Effect {
+            units: 0,
+            ..filled.clone()
+        };
+        for (own, drawn) in [(own, false), (filled, false), (bare, true)] {
+            assert_eq!(seen(&[own], "7", 0.75).is_some(), drawn);
         }
     }
 

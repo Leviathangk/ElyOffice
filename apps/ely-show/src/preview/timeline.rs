@@ -1,6 +1,6 @@
 //! When each effect runs, and how its object looks meanwhile.
 
-use std::{sync::Arc, time::Duration};
+use std::{cmp::Reverse, sync::Arc, time::Duration};
 
 use ely_lok::show::{Cell, Effect};
 
@@ -89,9 +89,21 @@ pub struct Run {
     pub cells: Arc<[Cell]>,
     /// Leaves the shape's paragraphs alone.
     background: bool,
+    /// The click it came with, 0 for none.
+    click: usize,
 }
 
 impl Run {
+    pub fn clicked(self, click: usize) -> Run {
+        Run { click, ..self }
+    }
+
+    /// Whether the two share no moment.
+    fn apart(&self, other: &Run) -> bool {
+        let before = |a: &Run, b: &Run| !a.endless && a.over <= b.begin;
+        before(self, other) || before(other, self)
+    }
+
     pub fn later(self, by: f64) -> Run {
         let by = ticks(by);
         Run {
@@ -214,10 +226,12 @@ pub fn starts_shown(effects: &[Effect], hash: &str, visible: bool) -> bool {
 pub fn schedule(effects: &[Effect]) -> Vec<Run> {
     let (mut runs, mut from) = (Vec::new(), 0i64);
     let (mut end_of_all, mut all_over) = (0i64, 0i64);
+    let mut click = 0;
     for effect in effects {
         if effect.start == "click" {
             // Nothing of a click comes before its own moment.
             end_of_all = end_of_all.max(all_over);
+            click += 1;
         }
         // Joined ones count from one start.
         if effect.start != "with" {
@@ -253,6 +267,7 @@ pub fn schedule(effects: &[Effect]) -> Vec<Run> {
             by: effect.by,
             cells: effect.cells.clone(),
             background: effect.background,
+            click,
         });
         end_of_all = end_of_all.max(end);
         all_over = all_over.max(over);
@@ -279,15 +294,30 @@ pub fn seconds(ticks: i64) -> f64 {
     ticks as f64 / 1e6
 }
 
+/// Whether letters walked `run`: inside all that moves them.
+fn inner(runs: &[Run], target: &Target, run: &Run) -> bool {
+    !run.path.is_empty()
+        && !run.cells.is_empty()
+        && (cutters(runs, target.hash).into_iter()).any(|cut| std::ptr::eq(cut, run))
+}
+
+/// What `run` moves of the whole, and how far out.
+fn whole(runs: &[Run], target: &Target, run: &Run) -> (Place, u8) {
+    match inner(runs, target, run) {
+        true => (target.own, 0),
+        false => target.uncut(run),
+    }
+}
+
 /// The layer's look at `t`, all under way together.
 pub fn object_look(runs: &[Run], target: &Target, t: f64) -> Look {
-    let of = |run: &Run| (run.first(), target.uncut(run));
+    let of = |run: &Run| (run.first(), whole(runs, target, run));
     looks(runs, target, t, target.own, of, look)
 }
 
 /// Like `object_look`, but `filter` shows `part` alone.
 pub fn part_look(runs: &[Run], target: &Target, t: f64, (filter, part): (&Run, Place)) -> Look {
-    let of = |run: &Run| (run.first(), target.uncut(run));
+    let of = |run: &Run| (run.first(), whole(runs, target, run));
     looks(
         runs,
         target,
@@ -313,47 +343,48 @@ pub fn unit_look(
 ) -> Look {
     let of = |run: &Run| match std::ptr::eq(run, cut) {
         true => (run.lag(unit), (at, 0)),
+        false if inner(runs, target, run) => (run.first(), (at, 0)),
         false => (run.first(), target.uncut(run)),
     };
     looks(runs, target, t, at, of, look)
 }
 
+/// What cuts the layer; later ones overlapping it play whole.
+fn cutters<'a>(runs: &'a [Run], hash: &str) -> Vec<&'a Run> {
+    let filter = |run: &Run| filters::opens(run) && !run.staggers();
+    let mut all: Vec<&Run> = (runs.iter())
+        .filter(|run| run.acts(hash))
+        .filter(|run| !run.cells.is_empty() || filter(run) || wipes(run))
+        .collect();
+    // No later click changes one before; of several the finest.
+    all.sort_by_key(|run| (run.click, run.begin, Reverse(run.by)));
+    let mut cuts: Vec<&Run> = Vec::new();
+    for (at, run) in all.iter().enumerate() {
+        let units = !run.cells.is_empty();
+        // A wipe hides a filter's shape, not the letters' turns.
+        let free = (cuts.iter()).all(|cut| cut.apart(run))
+            && (units || (all[..at].iter()).all(|other| !wipes(other) || other.apart(run)));
+        if free && (units || filter(run)) {
+            cuts.push(run);
+        }
+    }
+    cuts
+}
+
 /// The layer's filter at `t`, how far, and where.
 pub fn opening<'a>(runs: &'a [Run], target: &Target, t: f64) -> Option<(&'a Run, f64, Place)> {
-    let cutting = || {
-        (runs.iter().filter(|run| run.acts(target.hash)))
-            .filter(|run| filters::opens(run) || wipes(run) || run.staggers())
-    };
-    let run = cutting().find(|run| run.under_way(t) && filters::opens(run) && !run.staggers())?;
-    // Beside another that cuts it fades, all its time.
-    let before = |a: &Run, b: &Run| !a.endless && a.over <= b.begin;
-    if cutting()
-        .any(|other| !(std::ptr::eq(other, run) || before(run, other) || before(other, run)))
-    {
-        return None;
-    }
+    let run = (cutters(runs, target.hash).into_iter())
+        .find(|run| run.cells.is_empty() && run.under_way(t))?;
     let p = run.progress(ticks(t), run.first());
     (0.0..1.0)
         .contains(&p)
         .then(|| (run, p, target.uncut(run).0))
 }
 
-/// What cuts the layer at `t`, or did last.
+/// What cuts the layer's units at `t`, or did last.
 pub fn staggered<'a>(runs: &'a [Run], hash: &str, t: f64) -> Option<&'a Run> {
-    let mut all: Vec<&Run> = (runs.iter())
-        .filter(|run| run.acts(hash) && !run.cells.is_empty())
-        .collect();
-    // The first to start cuts, of several the finest.
-    all.sort_by(|a, b| a.begin.cmp(&b.begin).then(b.by.cmp(&a.by)));
-    let mut cuts: Vec<&Run> = Vec::new();
-    for run in all {
-        // Under another it goes whole, all its time.
-        if (cuts.iter()).all(|cut| !cut.endless && cut.over <= run.begin) {
-            cuts.push(run);
-        }
-    }
     let t = ticks(t);
-    cuts.into_iter().rfind(|run| run.begin <= t)
+    (cutters(runs, hash).into_iter()).rfind(|run| !run.cells.is_empty() && run.begin <= t)
 }
 
 /// Whether a unit has a place; empty paragraphs have none.

@@ -62,8 +62,10 @@ pub fn previous(slides: &[ShowSlide], place: Place) -> Place {
 
 /// Runs from entry: group `n` starts at `started[n]` seconds.
 pub fn runs(effects: &[Effect], started: &[f64]) -> Vec<Run> {
-    (groups(effects).iter().zip(started))
-        .flat_map(|(group, at)| schedule(group).into_iter().map(move |run| run.later(*at)))
+    (groups(effects).iter().zip(started).enumerate())
+        .flat_map(|(n, (group, at))| {
+            (schedule(group).into_iter()).map(move |run| run.later(*at).clicked(n))
+        })
         .collect()
 }
 
@@ -92,7 +94,7 @@ pub fn click_at(effects: &[Effect], clicks: &[f64], now: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::preview::timeline;
+    use crate::preview::{filters, timeline, units};
     use ely_lok::show::Transition;
 
     fn effect(start: &str) -> Effect {
@@ -188,6 +190,86 @@ mod tests {
             }
         }
         assert_eq!(tried, 675);
+    }
+
+    /// What a click started looks the same whatever comes next.
+    #[test]
+    fn a_later_click_changes_none_before() {
+        let at = (0.1, 0.1, 0.3, 0.3);
+        let target = timeline::Target {
+            hash: "one",
+            visible: true,
+            own: at,
+            shape: at,
+        };
+        let slide = (10.0, 10.0);
+        let made = |preset: &str, direction: &str| Effect {
+            preset: preset.into(),
+            class: preset.split('-').nth(1).expect("a class").into(),
+            direction: direction.into(),
+            ..one("click", "exit", "one", (0.0, 2.0, Some(1.0)))
+        };
+        let letters = |preset: &str| Effect {
+            duration: 1.0,
+            interval: 0.5,
+            by: 2,
+            units: 2,
+            cells: std::sync::Arc::new([(1, 1, 1, 1, 0, 0), (3, 1, 1, 1, 0, 0)]),
+            ..made(preset, "")
+        };
+        let walked = Effect {
+            path: "M 0 0 L 0.25 0".into(),
+            ..letters("ooo-motionpath-right")
+        };
+        let kinds = [
+            made("ooo-entrance-split", "vertical-out"),
+            made("ooo-entrance-wheel", "1"),
+            made("ooo-exit-wipe", "to-left"),
+            made("ooo-emphasis-grow-and-shrink", ""),
+            letters("ooo-entrance-fade-in"),
+            letters("ooo-exit-fade-out"),
+            walked,
+        ];
+        let mut tried = 0;
+        for (first, next) in kinds.iter().flat_map(|a| kinds.iter().map(move |b| (a, b))) {
+            for delay in [-2.5, -0.75, -0.25, 0.0] {
+                let next = Effect {
+                    delay,
+                    ..next.clone()
+                };
+                let list = [first.clone(), next];
+                let clicks = [0.0, 0.0];
+                let clicked = click_at(&list, &clicks, 1.0);
+                let before = runs(&list, &clicks);
+                let after = runs(&list, &[0.0, 0.0, clicked]);
+                for t in (0..20).map(|step| f64::from(step) / 10.0 + 0.05) {
+                    let cut = |runs: &[Run]| {
+                        let units = timeline::staggered(runs, "one", t);
+                        let filter = timeline::opening(runs, &target, t).map(|(run, ..)| run);
+                        [units, filter].map(|run| run.cloned())
+                    };
+                    for (was, now) in cut(&before).into_iter().zip(cut(&after)) {
+                        // Only the next one's own turn may come.
+                        let next = now.is_some() && now.as_ref() == after.last();
+                        let over = was.as_ref().is_none_or(|run| !run.under_way(t));
+                        assert!(was == now || (next && over), "{list:?} at {t}");
+                    }
+                    if t < clicked + delay {
+                        let seen = |runs: &[Run]| {
+                            (units::pieces(runs, &target, slide, t))
+                                .or_else(|| filters::pieces(runs, &target, slide, t))
+                                .unwrap_or_default()
+                        };
+                        assert_eq!(seen(&before), seen(&after), "{list:?} at {t}");
+                        let look = |runs: &[Run]| timeline::object_look(runs, &target, t);
+                        assert_eq!(look(&before), look(&after), "{list:?} at {t}");
+                    }
+                    tried += 1;
+                }
+                assert_eq!(runs(&list, &[0.0, 0.0, 2.0]), schedule(&list));
+            }
+        }
+        assert_eq!(tried, 7 * 7 * 4 * 20);
     }
 
     /// The second click comes once the half round is whole.

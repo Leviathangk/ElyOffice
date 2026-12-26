@@ -243,6 +243,55 @@ mod tests {
         }
     }
 
+    /// What letters walked stays as the whole still grows.
+    #[test]
+    fn letters_do_not_jump_as_their_path_ends() {
+        let grow = Effect {
+            duration: 6.0,
+            interval: 0.0,
+            units: 0,
+            cells: Arc::default(),
+            ..effect("ooo-emphasis-grow-and-shrink", Some(1.0))
+        };
+        let path = Effect {
+            start: "with".into(),
+            path: "M 0 0 L 0.25 0".into(),
+            ..effect("ooo-motionpath-right", Some(1.0))
+        };
+        // Letters that take their turns once the path is over.
+        let next = Effect {
+            start: "with".into(),
+            delay: 3.0,
+            ..effect("ooo-emphasis-blast", Some(1.0))
+        };
+        let middles: Vec<f32> = (cut(&cells(), SLIDE).expect("two rows").iter())
+            .map(|unit| centre(unit.own).0)
+            .collect();
+        for list in [vec![grow.clone(), path.clone()], vec![grow, path, next]] {
+            let places = |t| -> Vec<f32> {
+                if let Some(seen) = at(&list, true, t) {
+                    return (seen.iter())
+                        .map(|piece| centre(piece.own).0 + piece.look.shift.0)
+                        .collect();
+                }
+                let look = object_look(&schedule(&list), &target(true), t);
+                let about = centre(target(true).own).0;
+                (middles.iter())
+                    .map(|x| about + (x - about) * look.scale.0 + look.shift.0)
+                    .collect()
+            };
+            let mut before = places(0.1);
+            for t in (11..590).map(|step| f64::from(step) / 100.0) {
+                let now = places(t);
+                assert_eq!(now.len(), middles.len());
+                for (a, b) in before.iter().zip(&now) {
+                    assert!((a - b).abs() < 0.01, "{before:?} to {now:?} at {t}");
+                }
+                before = now;
+            }
+        }
+    }
+
     /// The whole grows about its own middle, letters with it.
     #[test]
     fn a_whole_that_grows_or_wipes_takes_its_letters_along() {
