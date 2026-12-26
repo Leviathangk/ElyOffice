@@ -189,16 +189,16 @@ fn too_many_operators_are_refused() {
     refuses(&sum(500), Refusal::Other);
     assert!(starmath(&format!("{}x", "\\sum ".repeat(100))).is_ok());
     refuses(&format!("{}x", "\\sum ".repeat(125)), Refusal::Other);
-    refuses(&format!("\\frac{{{}}}{{{}}}", sum(250), sum(250)), Refusal::Other);
+    refuses(
+        &format!("\\frac{{{}}}{{{}}}", sum(250), sum(250)),
+        Refusal::Other,
+    );
 }
 
 /// The parser makes the same operators of other spellings.
 #[test]
 fn operators_count_however_they_are_typed() {
-    for (typed, star, most) in [
-        ("∑", "sum ", 123),
-        ("∫", "int ", 123),
-    ] {
+    for (typed, star, most) in [("∑", "sum ", 123), ("∫", "int ", 123)] {
         let chain = |links: usize| format!("{}x", typed.repeat(links));
         reads(&chain(most), &format!("{}x", star.repeat(most)));
         refuses(&chain(most + 1), Refusal::Other);
@@ -216,7 +216,10 @@ fn operators_count_however_they_are_typed() {
 fn a_matrix_filled_up_has_a_most() {
     let rows = |across: usize, down: usize| {
         let first = vec!["a"; across].join("&");
-        format!("\\begin{{matrix}}{first}{}\\end{{matrix}}", "\\\\a".repeat(down - 1))
+        format!(
+            "\\begin{{matrix}}{first}{}\\end{{matrix}}",
+            "\\\\a".repeat(down - 1)
+        )
     };
     for (across, down) in [(32, 32), (1024, 1), (1, 1024)] {
         let star = starmath(&rows(across, down)).expect("it fits");

@@ -608,11 +608,7 @@ fn braced(inside: String) -> String {
     format!("{{{inside}}}")
 }
 
-fn item(
-    node: &ParseNode,
-    tally: &mut Tally,
-    depth: usize,
-) -> Result<Vec<(String, Kind)>, Refusal> {
+fn item(node: &ParseNode, tally: &mut Tally, depth: usize) -> Result<Vec<(String, Kind)>, Refusal> {
     let term = |text: String| Ok(vec![(text, Term)]);
     match node {
         ParseNode::Atom { text, .. }

@@ -432,9 +432,9 @@ fn formula(id: u64, at: Option<(i32, i32)>, opens: bool) -> bool {
     };
     let batch = &mut slot.batch;
     let on = at.is_none_or(|(left, top)| {
-        batch.graphic.is_some_and(|(x, y, w, h)| {
-            (x..=x + w).contains(&left) && (y..=y + h).contains(&top)
-        })
+        batch
+            .graphic
+            .is_some_and(|(x, y, w, h)| (x..=x + w).contains(&left) && (y..=y + h).contains(&top))
     });
     let found = batch.formula && !batch.in_place && on;
     if found && opens {

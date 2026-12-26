@@ -124,7 +124,10 @@ fn a_formula_not_laid_out_opens_on_return() {
     let far = r#"2147463647, 2147463647, 1640, 568, 0, {"id":"1", "isMathObject": true}"#;
     record(&mut slot, GRAPHIC, far);
     locked().insert(id, slot);
-    let (pressed, opened) = (press_formula(id, (2147463700, 2147463700), 2), open_formula(id));
+    let (pressed, opened) = (
+        press_formula(id, (2147463700, 2147463700), 2),
+        open_formula(id),
+    );
     let (held, copied) = (picked(id), object(id));
     let batch = locked().remove(&id).expect("the slot").batch;
     assert!(held && copied, "keys and a copy go to it");
