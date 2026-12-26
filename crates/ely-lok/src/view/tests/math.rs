@@ -64,6 +64,32 @@ fn shown<'a>(
     (view, opened, cx)
 }
 
+/// The drag pressed at `away` moved the page from `start`.
+#[track_caller]
+fn scrolled(
+    cx: &mut VisualTestContext,
+    view: &Entity<LokView>,
+    start: (i32, i32),
+    away: Point<Pixels>,
+) {
+    cx.update(|_, app| {
+        let view = view.read(app);
+        assert!(
+            view.scroll.1 > start.1,
+            "the text's own drag scrolls: {start:?} to {:?}, pressed {away:?} in {:?} at {:?}, \
+             dragging {}, ticking {}, grip {}, graphic {:?}, document {:?}",
+            view.scroll,
+            view.viewport,
+            view.origin,
+            view.is_dragging(),
+            view.edge_runs(),
+            view.grip.is_some(),
+            view.graphic,
+            view.doc_size,
+        );
+    });
+}
+
 /// One step of the user's, all sent before any answer.
 #[derive(Clone, Copy)]
 enum Step {
@@ -320,8 +346,7 @@ fn a_formula_opened_late_leaves_the_next_drag_alone() {
     cx.executor()
         .advance_clock(std::time::Duration::from_millis(40));
     cx.run_until_parked();
-    let now = cx.update(|_, app| view.read(app).scroll);
-    assert!(now.1 > start.1, "the text's own drag scrolls");
+    scrolled(cx, &view, start, away);
     act_at(cx, &view, away, false, &[Up(LEFT, 1)]);
     assert!(!cx.update(|_, app| view.read(app).is_dragging()));
 }
@@ -423,8 +448,7 @@ fn an_in_place_report_come_late_leaves_the_next_drag_alone() {
     cx.update(|_, app| view.update(app, |view, cx| view.take_math(&late, cx)));
     assert_eq!(opened.get(), 1);
     act_at(cx, &view, away, false, &[Tick]);
-    let now = cx.update(|_, app| view.read(app).scroll);
-    assert!(now.1 > start.1, "the text's own drag scrolls");
+    scrolled(cx, &view, start, away);
     act_at(cx, &view, away, false, &[Up(LEFT, 1)]);
 }
 
