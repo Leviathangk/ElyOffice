@@ -11,6 +11,11 @@ mod transition;
 mod timeline;
 
 #[cfg(target_os = "macos")]
+#[path = "../src/preview/presets.rs"]
+#[allow(dead_code, unused_imports)]
+mod presets;
+
+#[cfg(target_os = "macos")]
 #[path = "../src/preview/units.rs"]
 #[allow(dead_code, unused_imports)]
 mod units;

@@ -16,6 +16,7 @@ use image::{Frame, ImageBuffer, Rgba};
 use crate::deck::Deck;
 
 pub(crate) mod compose;
+mod presets;
 pub(crate) mod timeline;
 pub(crate) mod transition;
 pub(crate) mod units;

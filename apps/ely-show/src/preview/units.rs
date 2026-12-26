@@ -262,7 +262,7 @@ mod tests {
             let ((x, y), shift) = (centre(piece.own), piece.look.shift);
             // The box's middle is 0.25, 0.21; half as far again.
             let want = ((x - 0.25) * 0.5, (y - 0.21) * 0.5);
-            assert!((piece.look.scale - 1.5).abs() < 1e-5, "{piece:?}");
+            assert!((piece.look.scale.0 - 1.5).abs() < 1e-5, "{piece:?}");
             assert!((shift.0 - want.0).abs() < 1e-5, "{piece:?}");
             assert!((shift.1 - want.1).abs() < 1e-5, "{piece:?}");
         }
@@ -289,7 +289,7 @@ mod tests {
         for piece in seen {
             let ((x, y), shift) = (centre(piece.own), piece.look.shift);
             let want = ((x - 0.25) * 1.25, (y - 0.21) * 1.25);
-            assert!((piece.look.scale - 2.25).abs() < 1e-5, "{piece:?}");
+            assert!((piece.look.scale.0 - 2.25).abs() < 1e-5, "{piece:?}");
             assert!((shift.0 - want.0).abs() < 1e-5, "{piece:?}, not {want:?}");
             assert!((shift.1 - want.1).abs() < 1e-5, "{piece:?}, not {want:?}");
         }

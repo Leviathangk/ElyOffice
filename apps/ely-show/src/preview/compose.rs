@@ -129,20 +129,20 @@ pub fn effects(
 /// A piece of a layer, moved, scaled and wiped.
 fn moved(image: &Arc<RenderImage>, piece: units::Piece, (w, h): (Px, Px)) -> AnyElement {
     let (look, (cx, cy)) = (piece.look, timeline::centre(piece.own));
-    let s = look.scale.max(0.001);
+    let (sx, sy) = (look.scale.0.max(0.001), look.scale.1.max(0.001));
     let ((l, t, r, b), area) = (look.clip, piece.area);
     let (x0, y0) = (l.max(area.0), t.max(area.1));
     let (x1, y1) = (r.min(area.2), b.min(area.3));
-    let picture = img(image.clone()).absolute().w(w * s).h(h * s);
+    let picture = img(image.clone()).absolute().w(w * sx).h(h * sy);
     div()
         .absolute()
-        .left(w * (cx + (x0 - cx) * s + look.shift.0))
-        .top(h * (cy + (y0 - cy) * s + look.shift.1))
-        .w(w * ((x1 - x0).max(0.0) * s))
-        .h(h * ((y1 - y0).max(0.0) * s))
+        .left(w * (cx + (x0 - cx) * sx + look.shift.0))
+        .top(h * (cy + (y0 - cy) * sy + look.shift.1))
+        .w(w * ((x1 - x0).max(0.0) * sx))
+        .h(h * ((y1 - y0).max(0.0) * sy))
         .overflow_hidden()
         .opacity(look.opacity)
-        .child(picture.left(-(w * (x0 * s))).top(-(h * (y0 * s))))
+        .child(picture.left(-(w * (x0 * sx))).top(-(h * (y0 * sy))))
         .into_any_element()
 }
 
