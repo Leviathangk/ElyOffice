@@ -4853,7 +4853,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - Mac 两棵共享引擎树已到补丁 0259（81d5c73d，2026-12-26T18:02Z 与 18:04Z）：`scripts/build-libreoffice.sh` 与 `scripts/share-check.sh` 退出码皆 0，内核 arm64 17764bde、Intel d4242087；两端全量测试以 f0e0e54b 于 18:05Z 起跑，先 arm64 后 Intel。Windows（ExoRig）18:07Z 起重编，都还没有结果
   - Windows（ExoRig）的共享引擎树也到补丁 0259（81d5c73d，2026-12-26T18:07:02Z 至 18:27:24Z，20 分 22 秒）：`scripts/build-libreoffice.sh`、`scripts/share-check.sh`、`apply-lo-patches.sh --check` 退出码皆 0，内核 b149cf81。四端内核都已是 0259（Linux a09dba82，见 R30.111）
   - Mac arm64 全量（f0e0e54b，2026-12-26T18:05:33Z 至 18:24:14Z，退出码 0）：4983 过、0 败、10 忽略。其后公式的代码又改过，不作发布证据；最终提交上四端都要重跑
-  - 待办：Mac 上的 huacnlee/cargo 是 0.103.0-6，Windows 与 Linux 钉的是 0.103.0-5；`ci.sh` 只核它是不是这个分支，不核版本。发布前定：Mac 换回 0.103.0-5，或三处一起升
+  - 全量测试（`scripts/release-tests.sh`，0e9f140d，2026-12-26）：Linux 19:03Z 至 19:22Z，退出码 0，124 个测试程序，5091 过、0 败、16 忽略；Mac arm64 19:21Z 毕，退出码 0。只当信号，发布的门在最终提交上四端重跑
+  - 4a878dc7 的 pr（运行 51994253583）两项没过：ubuntu-24.04 败在 verify 的 `format` 一步（`cargo fmt --check`），R30.46 与公式跳页的四个文件没有按 rustfmt 排，测试本身 2001 过、0 败；本机的 `scripts/check.sh` 不含这一步，此前漏查。已跑 `cargo fmt`，只动这四个文件的换行。macos-15 没分到机器被取消，一步未跑
+  - 0.1.22 量基准的两台 LazyCat 虚拟机（7884 的 Windows、Omarchy）自 2026-12-26T19:12Z 起一连即断。原机回不来时换机器量（假设）：Linux 用 `ely-linux`，Windows 用 ExoRig 的机器；换了机器即不能与 0.1.22 比，写进发布记录
+  - 假设（2026-12-26，advisor 荐，用户未确认）：Mac 上的 huacnlee/cargo 是 0.103.0-6，Windows 与 Linux 钉的是 0.103.0-5；0.1.23 照现状发，冻结期不动三个项目共用的工具链，下一节再统一
 - [ ] R30.91 0.1.23 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R30.90。文件：`docs/acceptance.md`
