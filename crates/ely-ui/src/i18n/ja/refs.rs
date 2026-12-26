@@ -57,6 +57,35 @@ pub(super) const JA: &[(&str, &str)] = &[
         "a over b のように数式を入力してください。",
     ),
     ("doc.formula.apply", "適用"),
+    ("doc.formula.written", "記法"),
+    (
+        "doc.formula.latex_empty",
+        r"\frac{a}{b} のように数式を入力してください。",
+    ),
+    (
+        "doc.formula.latex_command",
+        "未対応の LaTeX コマンドです：{name}。",
+    ),
+    (
+        "doc.formula.latex_environment",
+        "未対応の LaTeX 環境です：{name}。",
+    ),
+    (
+        "doc.formula.latex_sign",
+        "LaTeX で未対応の文字です：{sign}。",
+    ),
+    (
+        "doc.formula.latex_invalid",
+        "{at} 文字目で LaTeX の構文エラーがあります。",
+    ),
+    (
+        "doc.formula.latex_unread",
+        "この LaTeX 数式を読み取れません。",
+    ),
+    (
+        "doc.formula.latex_other",
+        "この LaTeX 数式を変換できません。",
+    ),
     ("doc.comment.title", "新しいコメント"),
     ("doc.comment.text", "コメント"),
     ("doc.comment.empty", "コメントを入力してください。"),

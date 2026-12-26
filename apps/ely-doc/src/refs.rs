@@ -16,6 +16,7 @@ use crate::actions::{Dialog, Over};
 use crate::docs::Docs;
 pub use ask::ask_dialog;
 use ely_office::prelude::*;
+pub use formula::formula_dialog;
 
 actions!(
     doc,
@@ -47,8 +48,6 @@ pub enum Ask {
     Bookmark(Vec<String>),
     /// The caption's category, by program name.
     Caption(&'static str),
-    /// True when it replaces the selected formula.
-    Formula(bool),
     Comment,
     Watermark,
     /// The number a list item shows (#147).
@@ -269,8 +268,8 @@ impl Docs {
         self.read_then(
             ".uno:Formula",
             move |docs, json, window, cx| match ely_lok::review::formula(&json) {
-                Ok(Some(formula)) => docs.ask(Ask::Formula(true), &formula, window, cx),
-                Ok(None) if or_new => docs.ask(Ask::Formula(false), "", window, cx),
+                Ok(Some(formula)) => docs.ask_formula(true, &formula, window, cx),
+                Ok(None) if or_new => docs.ask_formula(false, "", window, cx),
                 Ok(None) => log::info!("doc: the opened formula is gone"),
                 Err(error) => docs.engine_failed(&error.to_string(), cx),
             },
@@ -401,7 +400,6 @@ impl Docs {
         match ask {
             Ask::Bookmark(_) => self.run_active("bookmark.insert", &[text], cx),
             Ask::Caption(category) => self.run_active("caption.insert", &[category, text], cx),
-            Ask::Formula(_) => self.run_active("formula.insert", &[text], cx),
             Ask::Watermark => self.watermark(text, cx),
             Ask::Number => self.run_active("list.number_from", &[text], cx),
             Ask::Comment => {
@@ -518,5 +516,6 @@ pub fn reference_dialog(
 }
 
 mod ask;
+mod formula;
 #[cfg(test)]
 mod tests;

@@ -4336,6 +4336,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R30.46 #271 之二：ElyDoc 公式框收 LaTeX。advisor 定：用 Rust 把 ratex-parser 的语法树译成 StarMath，白名单，译不了的报出命令名；框上明选 LaTeX 或 StarMath，不按内容猜；只作输入，再打开显示 StarMath
   - 改（2026-12-25）：挡 0.1.23。原写“下一节做，不挡”是 lead 照 advisor 的拆分定的，不是用户定；#271 于冻结前开，照 `docs/standing.md` 的发布条前置须修好、回复并关闭才发（R30.90 的更新日志审 r1 指出）
   - 拆分（2026-12-25，advisor 审过）：不改内核，在内核重编时做；`ratex-parser` 0.1.14 已在锁文件里
+  - 做（2026-12-26）：`apps/ely-doc/src/latex.rs` 把 `ratex-parser` 的语法树译成 StarMath，先扫原文里的命令与环境，第一个不在表里的按用户写的名字报出；嵌套超过 64 层即拒。公式框自成一个对话框（`refs/formula.rs`），“写法”默认 StarMath，切换不转换文字，被拒时框留着、文档不变。直接依赖 `ratex-lexer`、`ratex-parser` `=0.1.14`，锁文件里原已有
+  - 判据（`latex/tests/kernel.rs`，真内核）：StarMath 解析出错的地方画成红色，测试先核坏公式 `a over` 画得出红色，再核表里每个命令画出来没有红色；StarMath 不认识的词存成斜体标识符，据此核表里每个词内核都认得
+  - 限：命令行 `formula insert`、`set` 仍只收 StarMath；不收自定义宏与 `align`、`cases`；`\mathbb` 只收 N、Z、Q、R、C；`\text` 里不能有英文双引号。支持的命令列在 `docs/help.md`，由 `the_help_lists_the_tables` 对着代码里的表核
+  - 测（2026-12-26T11:55Z，Linux x86 新服务器）：`ely-doc` 282 过、0 败，工作区 clippy 过；12 处改法逐一去掉，各有测试变败（其中 2 处第一次改错了地方，重做后才算）。另外三端没跑；八种语言的文案取自 writer，没有母语者核过
   - 完成标准：白名单每一项经真内核 `formula.insert` 后读回，核它解析成公式；译不了的报用户写的命令名，不报宏展开后的；八种语言的文案取自 writer
 
 - [!] R30.47 #271 之三：`ely-doc formula insert|list|set`。现有 `formula.insert` 插在用户光标处，按原文定位与列出全部都要新内核补丁；语法与 R30.46 一起定

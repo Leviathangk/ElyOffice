@@ -63,6 +63,35 @@ pub(super) const DE: &[(&str, &str)] = &[
         "Schreiben Sie eine Formel, etwa a over b.",
     ),
     ("doc.formula.apply", "Übernehmen"),
+    ("doc.formula.written", "Syntax"),
+    (
+        "doc.formula.latex_empty",
+        r"Schreiben Sie eine Formel, etwa \frac{a}{b}.",
+    ),
+    (
+        "doc.formula.latex_command",
+        "Nicht unterstützter LaTeX-Befehl: {name}.",
+    ),
+    (
+        "doc.formula.latex_environment",
+        "Nicht unterstützte LaTeX-Umgebung: {name}.",
+    ),
+    (
+        "doc.formula.latex_sign",
+        "Nicht unterstütztes Zeichen in LaTeX: {sign}.",
+    ),
+    (
+        "doc.formula.latex_invalid",
+        "LaTeX-Syntaxfehler an Zeichen {at}.",
+    ),
+    (
+        "doc.formula.latex_unread",
+        "Diese LaTeX-Formel kann nicht gelesen werden.",
+    ),
+    (
+        "doc.formula.latex_other",
+        "Diese LaTeX-Formel kann nicht umgewandelt werden.",
+    ),
     ("doc.comment.title", "Neuer Kommentar"),
     ("doc.comment.text", "Kommentar"),
     ("doc.comment.empty", "Schreiben Sie den Kommentar."),

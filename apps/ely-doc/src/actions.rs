@@ -49,6 +49,14 @@ pub enum Dialog {
         field: Entity<TextInput>,
         over: Over,
     },
+    Formula {
+        /// It replaces the selected formula.
+        edits: bool,
+        /// Its text is LaTeX, not StarMath.
+        latex: bool,
+        field: Entity<TextInput>,
+        over: Over,
+    },
     /// Asked over tab `tab`; another tab in front drops it.
     Link {
         tab: u64,
@@ -115,6 +123,7 @@ impl Dialog {
             | Dialog::Section { over }
             | Dialog::Symbols { over }
             | Dialog::Ask { over, .. }
+            | Dialog::Formula { over, .. }
             | Dialog::Reference { over, .. } => Some(over),
             _ => None,
         }
@@ -130,6 +139,7 @@ impl Dialog {
             | Dialog::Section { over }
             | Dialog::Symbols { over }
             | Dialog::Ask { over, .. }
+            | Dialog::Formula { over, .. }
             | Dialog::Reference { over, .. } => Some((over.tab, &over.view)),
             Dialog::Templates
             | Dialog::DeleteComments { .. }
@@ -196,6 +206,12 @@ impl Docs {
                 let prompt = crate::refs::ask_dialog(this, (ask, field, over), dismiss, cx);
                 return Some(prompt.into_any_element());
             }
+            Dialog::Formula {
+                edits,
+                latex,
+                field,
+                over,
+            } => crate::refs::formula_dialog(this, (*edits, *latex, field, over), dismiss, cx),
             Dialog::Link { text, url, .. } => {
                 crate::refs::link_dialog(this, (text, url), dismiss, cx)
             }

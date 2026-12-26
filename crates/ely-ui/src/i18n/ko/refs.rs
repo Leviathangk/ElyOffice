@@ -48,6 +48,35 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("doc.formula.text", "수식"),
     ("doc.formula.empty", "수식을 쓰십시오(예: a over b)."),
     ("doc.formula.apply", "적용"),
+    ("doc.formula.written", "표기법"),
+    (
+        "doc.formula.latex_empty",
+        r"수식을 쓰십시오(예: \frac{a}{b}).",
+    ),
+    (
+        "doc.formula.latex_command",
+        "지원하지 않는 LaTeX 명령입니다: {name}.",
+    ),
+    (
+        "doc.formula.latex_environment",
+        "지원하지 않는 LaTeX 환경입니다: {name}.",
+    ),
+    (
+        "doc.formula.latex_sign",
+        "LaTeX에서 지원하지 않는 문자입니다: {sign}.",
+    ),
+    (
+        "doc.formula.latex_invalid",
+        "{at}번째 문자에서 LaTeX 구문 오류가 발생했습니다.",
+    ),
+    (
+        "doc.formula.latex_unread",
+        "이 LaTeX 수식을 읽을 수 없습니다.",
+    ),
+    (
+        "doc.formula.latex_other",
+        "이 LaTeX 수식을 변환할 수 없습니다.",
+    ),
     ("doc.comment.title", "새 메모"),
     ("doc.comment.text", "메모"),
     ("doc.comment.empty", "메모를 쓰십시오."),

@@ -48,6 +48,35 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("doc.formula.text", "Formula"),
     ("doc.formula.empty", "Write a formula, such as a over b."),
     ("doc.formula.apply", "Apply"),
+    ("doc.formula.written", "Syntax"),
+    (
+        "doc.formula.latex_empty",
+        r"Write a formula, such as \frac{a}{b}.",
+    ),
+    (
+        "doc.formula.latex_command",
+        "Unsupported LaTeX command: {name}.",
+    ),
+    (
+        "doc.formula.latex_environment",
+        "Unsupported LaTeX environment: {name}.",
+    ),
+    (
+        "doc.formula.latex_sign",
+        "Unsupported character in LaTeX: {sign}.",
+    ),
+    (
+        "doc.formula.latex_invalid",
+        "LaTeX syntax error at character {at}.",
+    ),
+    (
+        "doc.formula.latex_unread",
+        "Cannot read this LaTeX formula.",
+    ),
+    (
+        "doc.formula.latex_other",
+        "Cannot convert this LaTeX formula.",
+    ),
     ("doc.comment.title", "New Comment"),
     ("doc.comment.text", "Comment"),
     ("doc.comment.empty", "Write the comment."),
@@ -115,6 +144,20 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("doc.formula.text", "公式"),
     ("doc.formula.empty", "请写公式，如 a over b。"),
     ("doc.formula.apply", "应用"),
+    ("doc.formula.written", "写法"),
+    ("doc.formula.latex_empty", r"请写公式，如 \frac{a}{b}。"),
+    ("doc.formula.latex_command", "不支持的 LaTeX 命令：{name}。"),
+    (
+        "doc.formula.latex_environment",
+        "不支持的 LaTeX 环境：{name}。",
+    ),
+    ("doc.formula.latex_sign", "LaTeX 中不支持的字符：{sign}。"),
+    (
+        "doc.formula.latex_invalid",
+        "第 {at} 个字符处 LaTeX 语法有误。",
+    ),
+    ("doc.formula.latex_unread", "无法解析此 LaTeX 公式。"),
+    ("doc.formula.latex_other", "无法转换此 LaTeX 公式。"),
     ("doc.comment.title", "新批注"),
     ("doc.comment.text", "批注"),
     ("doc.comment.empty", "请写批注内容。"),

@@ -9,6 +9,7 @@ mod deletions;
 mod docs;
 mod files;
 mod insert;
+mod latex;
 mod markdown;
 mod menu;
 mod merge;

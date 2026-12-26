@@ -19,14 +19,11 @@ pub fn ask_dialog(
     let (title, label) = match ask {
         Ask::Bookmark(_) => ("doc.bookmark.title", "doc.bookmark.name"),
         Ask::Caption(_) => ("doc.caption.title", "doc.caption.text"),
-        Ask::Formula(true) => ("doc.formula.edit", "doc.formula.text"),
-        Ask::Formula(false) => ("doc.formula.title", "doc.formula.text"),
         Ask::Comment => ("doc.comment.title", "doc.comment.text"),
         Ask::Watermark => ("doc.watermark.title", "doc.watermark.text"),
         Ask::Number => ("doc.number.title", "doc.number.value"),
     };
     let submit = match ask {
-        Ask::Formula(true) => text("doc.formula.apply"),
         Ask::Number => text("doc.number.apply"),
         _ => text("doc.insert.insert"),
     };
@@ -34,7 +31,6 @@ pub fn ask_dialog(
         "doc.bookmark.empty",
         "doc.bookmark.taken",
         "doc.caption.empty",
-        "doc.formula.empty",
         "doc.comment.empty",
         "doc.watermark.empty",
         "doc.number.invalid",
@@ -82,7 +78,6 @@ pub(super) fn refuse(ask: &Ask, value: &str) -> Result<(), &'static str> {
     Err(match ask {
         Ask::Bookmark(_) => "doc.bookmark.empty",
         Ask::Caption(_) => "doc.caption.empty",
-        Ask::Formula(_) => "doc.formula.empty",
         Ask::Comment => "doc.comment.empty",
         Ask::Watermark => "doc.watermark.empty",
         Ask::Number => "doc.number.invalid",

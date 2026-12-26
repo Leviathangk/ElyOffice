@@ -57,6 +57,35 @@ pub(super) const FR: &[(&str, &str)] = &[
         "Écrivez une formule, par exemple a over b.",
     ),
     ("doc.formula.apply", "Appliquer"),
+    ("doc.formula.written", "Syntaxe"),
+    (
+        "doc.formula.latex_empty",
+        r"Écrivez une formule, par exemple \frac{a}{b}.",
+    ),
+    (
+        "doc.formula.latex_command",
+        "Commande LaTeX non prise en charge : {name}.",
+    ),
+    (
+        "doc.formula.latex_environment",
+        "Environnement LaTeX non pris en charge : {name}.",
+    ),
+    (
+        "doc.formula.latex_sign",
+        "Caractère non pris en charge en LaTeX : {sign}.",
+    ),
+    (
+        "doc.formula.latex_invalid",
+        "Erreur de syntaxe LaTeX au caractère {at}.",
+    ),
+    (
+        "doc.formula.latex_unread",
+        "Impossible de lire cette formule LaTeX.",
+    ),
+    (
+        "doc.formula.latex_other",
+        "Impossible de convertir cette formule LaTeX.",
+    ),
     ("doc.comment.title", "Nouveau commentaire"),
     ("doc.comment.text", "Commentaire"),
     ("doc.comment.empty", "Écrivez le commentaire."),

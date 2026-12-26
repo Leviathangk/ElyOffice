@@ -1,6 +1,7 @@
 use gpui::{Entity, TestAppContext};
 
 use super::ask::refuse;
+use super::formula::written as formula_of;
 use super::*;
 use crate::tests::{blank, docs, settle, settled, text_of, type_into, with_window, written};
 
@@ -20,6 +21,32 @@ fn answer(cx: &mut TestAppContext, docs: &Entity<Docs>, text: &str) {
         docs.update(app, |docs, cx| {
             docs.answer(&ask, text, &crate::status::asked::front_of(docs, cx), cx)
         })
+    });
+    settled(cx, docs);
+}
+
+/// The open formula box: whether it edits, and its field.
+fn boxed(cx: &TestAppContext, docs: &Entity<Docs>) -> (bool, Entity<TextInput>) {
+    cx.run_until_parked();
+    cx.update(|app| match &docs.read(app).dialog {
+        Some(Dialog::Formula { edits, field, .. }) => (*edits, field.clone()),
+        _ => panic!("the formula box is open"),
+    })
+}
+
+/// Picks the syntax, writes `text` and presses Enter.
+fn write_formula(cx: &mut TestAppContext, docs: &Entity<Docs>, latex: bool, text: &str) {
+    let (_, field) = boxed(cx, docs);
+    with_window(cx, docs, |docs, _, cx| {
+        let Some(Dialog::Formula { latex: picked, .. }) = &mut docs.dialog else {
+            panic!("the formula box is open");
+        };
+        *picked = latex;
+        field.update(cx, |field, cx| field.set_text(text, cx));
+        let opened = (docs.dialog.as_ref())
+            .and_then(Dialog::opened)
+            .expect("it is asked");
+        docs.send_formula(opened, cx);
     });
     settled(cx, docs);
 }
@@ -152,19 +179,19 @@ fn formulas_edit_in_place_and_take_captions() {
     with_window(&mut cx, &docs, |docs, window, cx| {
         docs.on_formula(&InsertFormula, window, cx)
     });
-    assert!(matches!(asked(&cx, &docs).0, Ask::Formula(false)));
-    answer(&mut cx, &docs, "a over b");
+    assert!(!boxed(&cx, &docs).0, "a new one");
+    write_formula(&mut cx, &docs, false, "a over b");
     settle(&cx, |app| graphic(app, &docs));
     with_window(&mut cx, &docs, |docs, window, cx| {
         docs.on_formula(&InsertFormula, window, cx)
     });
-    let (ask, field) = asked(&cx, &docs);
-    assert!(matches!(ask, Ask::Formula(true)), "the formula edits");
+    let (edits, field) = boxed(&cx, &docs);
+    assert!(edits, "the formula edits");
     assert_eq!(
         cx.update(|app| field.read(app).text().to_string()),
         "a over b"
     );
-    answer(&mut cx, &docs, "c over d");
+    write_formula(&mut cx, &docs, false, "c over d");
     settle(&cx, |app| graphic(app, &docs));
     with_window(&mut cx, &docs, |docs, window, cx| {
         docs.on_caption(&InsertCaption, window, cx)
@@ -207,7 +234,7 @@ fn a_double_clicked_formula_opens_its_editor() {
     with_window(&mut cx, &docs, |docs, window, cx| {
         docs.on_formula(&InsertFormula, window, cx)
     });
-    answer(&mut cx, &docs, "a over b");
+    write_formula(&mut cx, &docs, false, "a over b");
     settle(&cx, |app| graphic(app, &docs));
     let view = cx.update(|app| docs.read(app).active_tab().expect("a tab").view.clone());
     let window = cx.add_window(|_, _| Page(view.clone()));
@@ -234,8 +261,8 @@ fn a_double_clicked_formula_opens_its_editor() {
         settle(&cx, |app| view.read(app).settled());
     }
     settle(&cx, |app| docs.read(app).dialog.is_some());
-    let (ask, field) = asked(&cx, &docs);
-    assert!(matches!(ask, Ask::Formula(true)), "it edits the formula");
+    let (edits, field) = boxed(&cx, &docs);
+    assert!(edits, "it edits the formula");
     let text = cx.update(|app| field.read(app).text().to_string());
     assert_eq!(text, "a over b");
 }
@@ -250,7 +277,6 @@ fn prompts_refuse_empty_and_taken_answers() {
         refuse(&Ask::Caption("Figure"), ""),
         Err("doc.caption.empty")
     );
-    assert_eq!(refuse(&Ask::Formula(true), ""), Err("doc.formula.empty"));
     assert_eq!(refuse(&Ask::Comment, "Note"), Ok(()));
 }
 
@@ -268,13 +294,72 @@ fn a_long_formula_prefills_whole() {
     with_window(&mut cx, &docs, |docs, window, cx| {
         docs.on_formula(&InsertFormula, window, cx)
     });
-    answer(&mut cx, &docs, &long);
+    write_formula(&mut cx, &docs, false, &long);
     settle(&cx, |app| graphic(app, &docs));
     with_window(&mut cx, &docs, |docs, window, cx| {
         docs.on_formula(&InsertFormula, window, cx)
     });
-    let (_, field) = asked(&cx, &docs);
+    let (_, field) = boxed(&cx, &docs);
     assert_eq!(cx.update(|app| field.read(app).text().to_string()), long);
+}
+
+/// #271: LaTeX goes in, and shows again as StarMath.
+#[test]
+fn latex_goes_in_as_a_formula() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    blank(&mut cx, &docs);
+    type_into(&mut cx, &docs, "Ratio");
+    let open = |cx: &mut TestAppContext| {
+        with_window(cx, &docs, |docs, window, cx| {
+            docs.on_formula(&InsertFormula, window, cx)
+        });
+        boxed(cx, &docs)
+    };
+    assert!(!open(&mut cx).0, "a new one");
+    write_formula(&mut cx, &docs, true, r"\foo{a}");
+    let (_, field) = boxed(&cx, &docs);
+    let text = |cx: &mut TestAppContext, field: &Entity<TextInput>| {
+        cx.update(|app| field.read(app).text().to_string())
+    };
+    assert_eq!(text(&mut cx, &field), r"\foo{a}", "a refusal keeps the box");
+    write_formula(&mut cx, &docs, true, r"\frac{a}{b}");
+    settle(&cx, |app| graphic(app, &docs));
+    let (edits, field) = open(&mut cx);
+    assert!(edits, "the formula edits");
+    assert_eq!(text(&mut cx, &field), "{{a} over {b}}");
+    cx.update(|app| {
+        let picked = match &docs.read(app).dialog {
+            Some(Dialog::Formula { latex, .. }) => *latex,
+            _ => panic!("the formula box is open"),
+        };
+        assert!(!picked, "what it shows is StarMath");
+    });
+}
+
+#[test]
+fn a_formula_box_says_what_it_cannot_take() {
+    let key = |latex, text| formula_of(latex, text).map_err(|(key, _)| key);
+    assert_eq!(key(false, " a over b "), Ok("a over b".into()));
+    assert_eq!(key(false, " "), Err("doc.formula.empty"));
+    assert_eq!(key(true, ""), Err("doc.formula.latex_empty"));
+    let told = |text| formula_of(true, text).expect_err(text);
+    for (text, key, argument) in [
+        (r"\foo", "doc.formula.latex_command", ("name", r"\foo")),
+        (
+            r"\begin{align}a\end{align}",
+            "doc.formula.latex_environment",
+            ("name", "align"),
+        ),
+        (r#"\text{"}"#, "doc.formula.latex_sign", ("sign", "\"")),
+        ("a}", "doc.formula.latex_invalid", ("at", "2")),
+    ] {
+        assert_eq!(told(text), (key, Some((argument.0, argument.1.into()))));
+    }
 }
 
 #[test]

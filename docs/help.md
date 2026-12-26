@@ -110,6 +110,22 @@ ElyTable 开着、文件已打开时，别的程序（脚本、AI 代理）可�
 - 右键编号段落 › 编号：含“重新开始于 1”“继续编号”“设置编号值…”“更改编号样式”。重新开始与设值仅从该项起改本级编号，同列表后续顺延，上级编号（如 13.2 中的 13）与其他列表不变；“继续编号”可让后一列表首项接续前列表末号（在已重启项上则取消重启）；“更改编号样式”只改该项样式，仍按原列表计数。各项均为一步撤销。
 - 仅 Windows：在页面单击鼠标中键进入自动滚动，点击处显示上下箭头标记、指针变为上下箭头；移到标记上下方即上下跨页滚动，越远越快，移回标记处停住。滚动期间滚轮与 Ctrl+滚轮不起作用，退出后恢复。再单击中键、其他键、按任意键或切窗口退出并停在当前处，该次单击不作用到文档。无可滚内容时无反应。
 
+## ElyDoc 的公式
+
+- 插入公式与编辑公式共用同一对话框，上方“写法”可选 StarMath（默认）或 LaTeX；写法由用户手动选择，不按内容猜测，切换写法不转换已输入文字。
+- LaTeX 仅作输入，确定时转为 StarMath 存入文档，再次打开编辑时显示 StarMath；命令行 `ely-doc formula insert` 与 `set` 仍只收 StarMath。
+- LaTeX 仅支持下列命令与环境，表外内容在框内报出首个不支持的名称并拒绝插入（文档不变）；不支持自定义宏（`\def`、`\newcommand`）与 `align`、`cases` 环境，`\mathbb` 仅支持 N、Z、Q、R、C，`\text` 内不能含英文双引号，嵌套超过 64 层拒绝。
+- 结构：`\frac`、`\dfrac`、`\tfrac`、`\binom`、`\sqrt`、`\overline`、`\underline`、`\text`、`\operatorname`、`\mathrm`、`\mathbf`、`\mathit`、`\mathbb`、`\limits`、`\nolimits`、`\displaystyle`。
+- 运算与关系：常规符号 + - * / = < > |，以及 `\pm`、`\mp`、`\times`、`\cdot`、`\div`、`\ast`、`\oplus`、`\ominus`、`\otimes`、`\odot`、`\cup`、`\cap`、`\setminus`、`\land`、`\wedge`、`\lor`、`\vee`、`\neg`、`\lt`、`\gt`、`\ne`、`\neq`、`\le`、`\leq`、`\ge`、`\geq`、`\ll`、`\gg`、`\approx`、`\equiv`、`\sim`、`\simeq`、`\propto`、`\in`、`\notin`、`\ni`、`\subset`、`\subseteq`、`\supset`、`\supseteq`、`\mid`、`\parallel`、`\perp`、`\forall`、`\exists`、`\nabla`、`\partial`、`\infty`、`\emptyset`、`\hbar`、`\Re`、`\Im`、`\aleph`、`\circ`、`\|`、`\prime`、`\#`、`\%`、`\&`、`\_`、`\$`。
+- 大型运算：`\sum`、`\prod`、`\coprod`、`\int`、`\iint`、`\iiint`、`\oint`、`\lim`。
+- 箭头与省略号：`\to`、`\rightarrow`、`\leftarrow`、`\uparrow`、`\downarrow`、`\Rightarrow`、`\implies`、`\Leftarrow`、`\Leftrightarrow`、`\iff`、`\ldots`、`\dots`、`\cdots`、`\vdots`、`\ddots`。
+- 函数名：`\sin`、`\cos`、`\tan`、`\cot`、`\sinh`、`\cosh`、`\tanh`、`\coth`、`\arcsin`、`\arccos`、`\arctan`、`\ln`、`\log`、`\exp`、`\sec`、`\csc`、`\lg`、`\arg`、`\deg`、`\dim`、`\ker`、`\det`、`\gcd`、`\max`、`\min`、`\sup`、`\inf`。
+- 希腊字母：`\alpha`、`\beta`、`\gamma`、`\delta`、`\epsilon`、`\zeta`、`\eta`、`\theta`、`\iota`、`\kappa`、`\lambda`、`\mu`、`\nu`、`\xi`、`\pi`、`\rho`、`\sigma`、`\tau`、`\upsilon`、`\phi`、`\chi`、`\psi`、`\omega`、`\varepsilon`、`\vartheta`、`\varpi`、`\varrho`、`\varsigma`、`\varphi`、`\Gamma`、`\Delta`、`\Theta`、`\Lambda`、`\Xi`、`\Pi`、`\Sigma`、`\Upsilon`、`\Phi`、`\Psi`、`\Omega`。
+- 重音：`\hat`、`\widehat`、`\tilde`、`\widetilde`、`\bar`、`\vec`、`\overrightarrow`、`\dot`、`\ddot`、`\check`、`\breve`、`\acute`、`\grave`。
+- 括号：`(`、`)`、`[`、`]`、`\{`、`\}`、`\langle`、`\rangle`、`\lfloor`、`\rfloor`、`\lceil`、`\rceil`，以及 `\left`、`\right`、`\middle`。
+- 环境：`\begin`、`\end`、`\\`，支持 `matrix`、`pmatrix`、`bmatrix`、`vmatrix`、`Vmatrix`。
+- 间距：`\,`、`\:`、`\;`、`\!`、`\ `、`\quad`、`\qquad`。
+
 ## ElyDoc 的命令行
 
 ElyDoc 开着、文件已打开时，别的程序可经命令行读取、替换与追加正文，设置文字与段落格式，以及插入表格和图片。操作不动你的光标与选区，每次修改是一步撤销。

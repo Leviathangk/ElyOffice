@@ -60,6 +60,35 @@ pub(super) const ES: &[(&str, &str)] = &[
         "Escriba una fórmula, por ejemplo a over b.",
     ),
     ("doc.formula.apply", "Aplicar"),
+    ("doc.formula.written", "Sintaxis"),
+    (
+        "doc.formula.latex_empty",
+        r"Escriba una fórmula, por ejemplo \frac{a}{b}.",
+    ),
+    (
+        "doc.formula.latex_command",
+        "Comando LaTeX no compatible: {name}.",
+    ),
+    (
+        "doc.formula.latex_environment",
+        "Entorno LaTeX no compatible: {name}.",
+    ),
+    (
+        "doc.formula.latex_sign",
+        "Carácter no compatible en LaTeX: {sign}.",
+    ),
+    (
+        "doc.formula.latex_invalid",
+        "Error de sintaxis LaTeX en el carácter {at}.",
+    ),
+    (
+        "doc.formula.latex_unread",
+        "No se puede leer esta fórmula LaTeX.",
+    ),
+    (
+        "doc.formula.latex_other",
+        "No se puede convertir esta fórmula LaTeX.",
+    ),
     ("doc.comment.title", "Nuevo comentario"),
     ("doc.comment.text", "Comentario"),
     ("doc.comment.empty", "Escriba el comentario."),

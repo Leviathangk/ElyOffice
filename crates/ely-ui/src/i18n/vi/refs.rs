@@ -51,6 +51,35 @@ pub(super) const VI: &[(&str, &str)] = &[
         "Hãy viết một công thức, ví dụ a over b.",
     ),
     ("doc.formula.apply", "Áp dụng"),
+    ("doc.formula.written", "Cú pháp"),
+    (
+        "doc.formula.latex_empty",
+        r"Hãy viết một công thức, ví dụ \frac{a}{b}.",
+    ),
+    (
+        "doc.formula.latex_command",
+        "Lệnh LaTeX không được hỗ trợ: {name}.",
+    ),
+    (
+        "doc.formula.latex_environment",
+        "Môi trường LaTeX không được hỗ trợ: {name}.",
+    ),
+    (
+        "doc.formula.latex_sign",
+        "Ký tự không được hỗ trợ trong LaTeX: {sign}.",
+    ),
+    (
+        "doc.formula.latex_invalid",
+        "Lỗi cú pháp LaTeX tại ký tự thứ {at}.",
+    ),
+    (
+        "doc.formula.latex_unread",
+        "Không thể đọc công thức LaTeX này.",
+    ),
+    (
+        "doc.formula.latex_other",
+        "Không thể chuyển đổi công thức LaTeX này.",
+    ),
     ("doc.comment.title", "Bình luận mới"),
     ("doc.comment.text", "Bình luận"),
     ("doc.comment.empty", "Hãy viết bình luận."),

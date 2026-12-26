@@ -2118,6 +2118,8 @@ dependencies = [
  "image",
  "jiff",
  "log",
+ "ratex-lexer",
+ "ratex-parser",
  "serde_json",
  "tempfile",
  "zip",
