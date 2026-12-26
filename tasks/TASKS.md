@@ -4760,6 +4760,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - reviewer 会话已照用户的话重建（见 R30.46），bs r1 于 2026-12-26T18:09Z 重新送审
   - 审 bs r1 打回 1 处（`tasks/reviews/R30-bs-r1.md`，2026-12-26T18:14Z），属实：占位回报整条被丢，“选中的是公式”与“开始就地编辑”也丢了，这时按回车会进内核，重现 #270。改：占位回报只不更新位置，其余照记；`open_formula` 不再要求已有位置，双击仍要点在框内。`math.rs` 的 `still()` 改为等到有位置才算选中
   - 测（2026-12-26T18:26Z 至 18:32Z，Linux x86）：`ely-lok` 的 `view::` 与 `events::` 244 条连跑 4 轮皆过，工作区 clippy 过；三处逐一去掉：收下占位 10 条败，整条丢掉 2 条败，回车仍要位置 1 条败，都含新测试 `a_formula_not_laid_out_opens_on_return`。其后只改短了注释。没有测：真内核下在占位那几毫秒里按回车；Mac、Windows
+  - 审 bs r2 打回 1 处（`tasks/reviews/R30-bs-r2.md`，2026-12-26T18:35Z），属实：公式刚插入、位置未到时，“插入题注”误报没有选中对象。根因是 `graphic` 兼作“框在哪”与“有没有选中对象”。advisor 问过后改：`Events` 另加 `object`（有可读的框即真，含占位；`EMPTY`、读不出的框、表格与演示的 `INPLACE EXIT` 清掉），题注、属性栏、迷你工具栏、复制与 `picked()`（翻页前的判断）五处改问它；要坐标的（手柄、双击命中、滚动跟随）仍用 `graphic`。占位只对 Writer 判断，故表格与演示里“选中”与“有框”总是同时成立，ElyTable 的菜单与 ElyShow 的重读不改。`ipc::WIRE` 14→15，旧的常驻引擎握手即拒
+  - 测（2026-12-26T18:54Z 至 19:01Z，Linux x86）：`ely-lok` 的 `view::` 与 `events::` 245 条连跑 4 轮皆过，`ely-doc` 296 过、0 败，工作区 clippy 过；九处逐一去掉（五个读者、占位只对 Writer、`INPLACE EXIT` 清掉、占位也算选中、传到界面），各有测试变败。界面的三处以手造的一批事件喂给视图（`LokView::told`，只在测试里编）。没有测：真内核下占位那几毫秒；Mac、Windows
   - 已知：替换另一个已选中的对象时，占位那几毫秒里框仍是前一个对象的
   - Windows 装机停在内核一段（2026-12-26T06:48Z）：LibreOffice 的配置查出 Defender 扫描源码目录即拒绝编译；把 `engines/lo-src` 加进排除要用户点名同意，等答复
   - Windows 的目录权限（2026-12-26T08:16Z）：`C:\ely`、`C:\cygwin64`、`C:\ely-setup` 原先任何登录账户都能写，已关掉继承、去掉 Authenticated Users、给装机账户完全控制；原权限只备份了这三个目录本身，在那台的 `C:\ely-setup\acl`，以 `icacls C:\ /restore` 还原。改后装机账户仍能写检出、起 Cygwin 与 cargo

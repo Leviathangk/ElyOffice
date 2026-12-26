@@ -17,7 +17,7 @@ fn unpack_pushed(body: &[u8]) -> io::Result<(u64, Events)> {
     let pointer = unpack.str()?;
     let selection = rects_of(&mut unpack)?;
     let graphic = rects_of(&mut unpack)?.first().copied();
-    let cropping = unpack.u64()? != 0;
+    let (object, cropping) = (unpack.u64()? != 0, unpack.u64()? != 0);
     let (formula, in_place) = (unpack.u64()? != 0, unpack.u64()? != 0);
     let (opened, held) = (unpack.u64()?, unpack.u64()? != 0);
     let review = unpack.u64()?;
@@ -76,6 +76,7 @@ fn unpack_pushed(body: &[u8]) -> io::Result<(u64, Events)> {
         pointer,
         selection,
         text,
+        object,
         graphic,
         cropping,
         formula,

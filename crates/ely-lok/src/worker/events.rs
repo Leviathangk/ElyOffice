@@ -44,6 +44,7 @@ fn pack_events(batch: Events) -> Vec<u8> {
     let pack = pack.u64(batch.cursor_visible as u64).str(&batch.pointer);
     let pack = rects(pack, &batch.selection);
     let pack = rects(pack, batch.graphic.as_slice())
+        .u64(batch.object as u64)
         .u64(batch.cropping as u64)
         .u64(batch.formula as u64)
         .u64(batch.in_place as u64)

@@ -82,6 +82,7 @@ fn an_object_not_laid_out_is_told_with_its_place() {
     let far = "2147463647, 2147463647";
     record(&mut slot, GRAPHIC, &told(far));
     assert_eq!((slot.batch.graphic, slot.batch.formula), (None, true));
+    assert!(slot.batch.object, "selected without a place");
     record(&mut slot, GRAPHIC, &told("1418, 1418"));
     assert_eq!(slot.batch.graphic, Some((1418, 1418, 1640, 568)));
     record(&mut slot, GRAPHIC, &told(far));
@@ -89,9 +90,27 @@ fn an_object_not_laid_out_is_told_with_its_place() {
     let begins = format!(r#"{far}, 1640, 568, "INPLACE""#);
     record(&mut slot, GRAPHIC, &begins);
     assert!(slot.batch.in_place && slot.batch.formula);
+    record(&mut slot, GRAPHIC, "INPLACE EXIT");
+    assert!(slot.batch.object, "Writer keeps it selected");
     record(&mut slot, GRAPHIC, "EMPTY");
     assert_eq!((slot.batch.graphic, slot.batch.formula), (None, false));
     assert!(!slot.batch.in_place && slot.batch.faults.is_empty());
+    assert!(!slot.batch.object);
+    record(&mut slot, GRAPHIC, &begins);
+    assert!(slot.batch.object, "its start alone selects it");
+    record(&mut slot, GRAPHIC, "1,2,x,4");
+    assert!(!slot.batch.object, "an unreadable frame is none");
+}
+
+/// Only Writer reports objects not laid out.
+#[test]
+fn a_sheets_object_always_has_its_place() {
+    let mut slot = Slot::default();
+    record(&mut slot, GRAPHIC, "2147463647, 5, 1640, 568, 0");
+    assert_eq!(slot.batch.graphic, Some((2147463647, 5, 1640, 568)));
+    assert!(slot.batch.object);
+    record(&mut slot, GRAPHIC, "INPLACE EXIT");
+    assert_eq!((slot.batch.object, slot.batch.graphic), (false, None));
 }
 
 /// Return opens it before its place is known.
@@ -106,7 +125,9 @@ fn a_formula_not_laid_out_opens_on_return() {
     record(&mut slot, GRAPHIC, far);
     locked().insert(id, slot);
     let (pressed, opened) = (press_formula(id, (2147463700, 2147463700), 2), open_formula(id));
+    let (held, copied) = (picked(id), object(id));
     let batch = locked().remove(&id).expect("the slot").batch;
+    assert!(held && copied, "keys and a copy go to it");
     assert!(!pressed && opened, "pressed {pressed}, opened {opened}");
     assert_eq!(batch.opened, 1);
 }

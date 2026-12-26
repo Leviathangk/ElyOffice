@@ -175,6 +175,7 @@ pub struct LokView {
     borders: borders::Borders,
     handle_size: Pixels,
     states: states::States,
+    object: bool,
     graphic: Option<Rect>,
     cropping: bool,
     math: math::Math,
@@ -325,6 +326,7 @@ impl LokView {
             borders: Default::default(),
             handle_size: px(6.0),
             states: Default::default(),
+            object: false,
             graphic: None,
             cropping: false,
             math: Default::default(),
@@ -515,7 +517,7 @@ impl LokView {
         }
         self.cell = batch.cell;
         self.completion.reported(batch.revision);
-        self.graphic = batch.graphic;
+        (self.object, self.graphic) = (batch.object, batch.graphic);
         if self.cropping != batch.cropping {
             log::info!("lok: crop mode {}", batch.cropping);
         }

@@ -211,6 +211,30 @@ fn formulas_edit_in_place_and_take_captions() {
     }
 }
 
+#[test]
+fn a_formula_not_laid_out_takes_a_caption() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    blank(&mut cx, &docs);
+    type_into(&mut cx, &docs, "Ratio");
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        let view = docs.active_tab().expect("a tab").view.clone();
+        let batch = ely_lok::Events {
+            object: true,
+            formula: true,
+            ..Default::default()
+        };
+        view.update(cx, |view, cx| view.told(batch, cx));
+        assert!(view.read(cx).graphic().is_none(), "it has no place");
+        docs.on_caption(&InsertCaption, window, cx)
+    });
+    assert!(matches!(asked(&cx, &docs).0, Ask::Caption("Figure")));
+}
+
 /// The view alone, laid out in a window.
 struct Page(Entity<ely_lok::LokView>);
 

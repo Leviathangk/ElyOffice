@@ -299,14 +299,17 @@ impl Props {
     }
 }
 
+impl Props {
+    /// Whether the panel is about a selected object.
+    pub(crate) fn on_object(&self, cx: &App) -> bool {
+        (self.shown.as_ref()).is_some_and(|shown| shown.view.read(cx).object())
+    }
+}
+
 impl Render for Props {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let graphic = self
-            .shown
-            .as_ref()
-            .is_some_and(|shown| shown.view.read(cx).graphic().is_some());
         let grid = PropertyGrid::new("doc-props");
-        let grid = if graphic {
+        let grid = if self.on_object(cx) {
             grid.group(self.object_group(cx))
         } else {
             // In a table, its group leads, as in Word.

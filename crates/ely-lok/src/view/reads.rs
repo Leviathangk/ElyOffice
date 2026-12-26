@@ -16,7 +16,18 @@ impl LokView {
         self.states.get(uno)
     }
 
-    /// The selected object's frame in twips, if any.
+    /// Whether an object is selected, laid out yet or not.
+    pub fn object(&self) -> bool {
+        self.object
+    }
+
+    /// Takes `batch` as if the worker sent it.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn told(&mut self, batch: crate::Events, cx: &mut gpui::Context<Self>) {
+        self.apply_batch(batch, None, cx);
+    }
+
+    /// The selected object's frame in twips, once laid out.
     pub fn graphic(&self) -> Option<Rect> {
         self.graphic
     }

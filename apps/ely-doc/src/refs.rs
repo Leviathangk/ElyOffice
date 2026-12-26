@@ -248,7 +248,7 @@ impl Docs {
             return self.toast(text, Severity::Warning, cx);
         };
         let view = tab.view.read(cx);
-        let category = if view.graphic().is_some() {
+        let category = if view.object() {
             "Figure"
         } else if view.state(".uno:DeleteTable") == Some("enabled") {
             "Table"

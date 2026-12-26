@@ -52,7 +52,9 @@ pub struct Events {
     pub selection: Vec<Rect>,
     /// Print-twips anchors for relative text rectangles.
     pub text: TextAnchors,
-    /// The selected object's frame, if any.
+    /// An object is selected, its place known or not.
+    pub object: bool,
+    /// The selected object's frame, once laid out.
     pub graphic: Option<Rect>,
     /// The selected image is in crop mode.
     pub cropping: bool,
@@ -190,17 +192,19 @@ fn graphic_in(batch: &mut Events, writer: bool, text: &str) {
         batch.in_place = false;
         // Writer keeps the object selected and says no more.
         if !writer {
-            (batch.graphic, batch.cropping, batch.formula) = (None, false, false);
+            (batch.object, batch.graphic) = (false, None);
+            (batch.cropping, batch.formula) = (false, false);
         }
         return;
     }
     let frame = rect_in(batch, "graphic selection", text);
     // Its place follows once laid out; the rest holds.
-    if frame.is_some_and(|(x, y, ..)| x >= FAR_AWAY || y >= FAR_AWAY) {
+    if writer && frame.is_some_and(|(x, y, ..)| x >= FAR_AWAY || y >= FAR_AWAY) {
         log::info!("lok-worker: a selected object has no place yet");
     } else {
         batch.graphic = frame;
     }
+    batch.object = frame.is_some();
     batch.cropping = frame.is_some() && text.contains("\"isCropMode\": true");
     // Its start names the frame alone.
     if frame.is_some() && text.ends_with("\"INPLACE\"") {
@@ -381,7 +385,7 @@ pub fn heard(id: u64) -> u64 {
 pub fn picked(id: u64) -> bool {
     batch(id, |batch| {
         batch.is_some_and(|batch| {
-            batch.graphic.is_some()
+            batch.object
                 || !batch.selection.is_empty()
                 || batch.cursor_visible && batch.cursor.is_some()
         })
@@ -443,10 +447,8 @@ fn formula(id: u64, at: Option<(i32, i32)>, opens: bool) -> bool {
 }
 
 /// Whether `id` has an object selected.
-pub fn graphic(id: u64) -> bool {
-    batch(id, |batch| {
-        batch.is_some_and(|batch| batch.graphic.is_some())
-    })
+pub fn object(id: u64) -> bool {
+    batch(id, |batch| batch.is_some_and(|batch| batch.object))
 }
 
 fn batch<T>(id: u64, read: impl FnOnce(Option<&Events>) -> T) -> T {

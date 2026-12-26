@@ -158,6 +158,36 @@ fn the_bar_shows_with_the_keys_and_goes_for_a_drag_a_menu_or_a_dialog() {
 }
 
 #[test]
+fn an_object_not_laid_out_hides_the_bar_and_leads_the_panel() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let props = cx.update(|app| docs.read(app).props.clone());
+    let (view, _, _, shown) = typed(&mut cx, &docs, "Alpha beta");
+    select_all(shown, &view);
+    for object in [false, true, false] {
+        shown.update(|_, app| {
+            view.update(app, |view, cx| {
+                let batch = ely_lok::Events {
+                    object,
+                    selection: view.selection().to_vec(),
+                    ..Default::default()
+                };
+                view.told(batch, cx);
+                assert!(view.graphic().is_none(), "it has no place");
+            })
+        });
+        frame(shown);
+        assert_eq!(shows(shown), !object, "the bar, an object {object}");
+        let led = shown.update(|_, app| props.read(app).on_object(app));
+        assert_eq!(led, object, "the panel, an object {object}");
+    }
+}
+
+#[test]
 fn escape_on_a_tool_puts_the_bar_away_until_the_selection_moves() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut cx = TestAppContext::single();

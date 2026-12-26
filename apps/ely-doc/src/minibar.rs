@@ -183,7 +183,7 @@ impl MiniBar {
             || self.menu_open
             || !can_show(docs, cx)
             || view.is_dragging()
-            || view.graphic().is_some()
+            || view.object()
         {
             return None;
         }

@@ -427,7 +427,7 @@ pub(super) fn copy(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     let id = unpack.u64()?;
     let entries = with_doc(id, |doc| {
         // A picture reads as no selection.
-        if doc.selection_type() == 0 && !crate::events::graphic(id) {
+        if doc.selection_type() == 0 && !crate::events::object(id) {
             return Ok(Vec::new());
         }
         doc.post_uno(".uno:Copy", None)?;
