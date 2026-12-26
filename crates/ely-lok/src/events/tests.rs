@@ -79,14 +79,36 @@ fn an_object_not_laid_out_is_told_with_its_place() {
         ..Slot::default()
     };
     let told = |at: &str| format!(r#"{at}, 1640, 568, 0, {{"id":"1", "isMathObject": true}}"#);
-    record(&mut slot, GRAPHIC, &told("2147463647, 2147463647"));
-    assert_eq!((slot.batch.graphic, slot.batch.formula), (None, false));
+    let far = "2147463647, 2147463647";
+    record(&mut slot, GRAPHIC, &told(far));
+    assert_eq!((slot.batch.graphic, slot.batch.formula), (None, true));
     record(&mut slot, GRAPHIC, &told("1418, 1418"));
     assert_eq!(slot.batch.graphic, Some((1418, 1418, 1640, 568)));
-    assert!(slot.batch.formula);
-    record(&mut slot, GRAPHIC, &told("2147463647, 2147463647"));
+    record(&mut slot, GRAPHIC, &told(far));
     assert_eq!(slot.batch.graphic, Some((1418, 1418, 1640, 568)));
-    assert!(slot.batch.faults.is_empty());
+    let begins = format!(r#"{far}, 1640, 568, "INPLACE""#);
+    record(&mut slot, GRAPHIC, &begins);
+    assert!(slot.batch.in_place && slot.batch.formula);
+    record(&mut slot, GRAPHIC, "EMPTY");
+    assert_eq!((slot.batch.graphic, slot.batch.formula), (None, false));
+    assert!(!slot.batch.in_place && slot.batch.faults.is_empty());
+}
+
+/// Return opens it before its place is known.
+#[test]
+fn a_formula_not_laid_out_opens_on_return() {
+    let id = u64::MAX - 270;
+    let mut slot = Slot {
+        text: true,
+        ..Slot::default()
+    };
+    let far = r#"2147463647, 2147463647, 1640, 568, 0, {"id":"1", "isMathObject": true}"#;
+    record(&mut slot, GRAPHIC, far);
+    locked().insert(id, slot);
+    let (pressed, opened) = (press_formula(id, (2147463700, 2147463700), 2), open_formula(id));
+    let batch = locked().remove(&id).expect("the slot").batch;
+    assert!(!pressed && opened, "pressed {pressed}, opened {opened}");
+    assert_eq!(batch.opened, 1);
 }
 
 #[test]

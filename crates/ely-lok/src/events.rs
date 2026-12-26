@@ -195,20 +195,20 @@ fn graphic_in(batch: &mut Events, writer: bool, text: &str) {
         return;
     }
     let frame = rect_in(batch, "graphic selection", text);
-    // Its place follows once it is laid out.
+    // Its place follows once laid out; the rest holds.
     if frame.is_some_and(|(x, y, ..)| x >= FAR_AWAY || y >= FAR_AWAY) {
         log::info!("lok-worker: a selected object has no place yet");
-        return;
+    } else {
+        batch.graphic = frame;
     }
-    batch.graphic = frame;
-    batch.cropping = batch.graphic.is_some() && text.contains("\"isCropMode\": true");
+    batch.cropping = frame.is_some() && text.contains("\"isCropMode\": true");
     // Its start names the frame alone.
-    if batch.graphic.is_some() && text.ends_with("\"INPLACE\"") {
+    if frame.is_some() && text.ends_with("\"INPLACE\"") {
         batch.in_place = true;
         return;
     }
-    batch.formula = batch.graphic.is_some() && text.contains("\"isMathObject\": true");
-    batch.in_place &= batch.graphic.is_some();
+    batch.formula = frame.is_some() && text.contains("\"isMathObject\": true");
+    batch.in_place &= frame.is_some();
 }
 
 /// Folds one callback in; returns a dialog to close.
@@ -420,15 +420,17 @@ fn hold(id: u64, held: bool) {
     }
 }
 
-/// Whether a formula is selected at `at`; `opens` counts it.
+/// Whether a formula is selected, at `at` if given.
 fn formula(id: u64, at: Option<(i32, i32)>, opens: bool) -> bool {
     let mut slots = locked();
     let Some(slot) = slots.get_mut(&id).filter(|slot| slot.text) else {
         return false;
     };
     let batch = &mut slot.batch;
-    let on = batch.graphic.is_some_and(|(x, y, w, h)| {
-        at.is_none_or(|(left, top)| (x..=x + w).contains(&left) && (y..=y + h).contains(&top))
+    let on = at.is_none_or(|(left, top)| {
+        batch.graphic.is_some_and(|(x, y, w, h)| {
+            (x..=x + w).contains(&left) && (y..=y + h).contains(&top)
+        })
     });
     let found = batch.formula && !batch.in_place && on;
     if found && opens {

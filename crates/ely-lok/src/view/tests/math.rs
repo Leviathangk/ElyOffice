@@ -21,15 +21,18 @@ impl gpui::Render for Shown {
 fn still(cx: &mut VisualTestContext, view: &Entity<LokView>, selected: bool) {
     let done = settle(cx, |app| {
         let view = view.read(app);
-        view.reported(view.sent) && view.math_selected() == selected
+        // Its place may come after the word on it.
+        let placed = view.graphic.is_some() || !selected;
+        view.reported(view.sent) && view.math_selected() == selected && placed
     });
-    let (sent, reported, now) = cx.update(|_, app| {
+    let (sent, reported, now, place) = cx.update(|_, app| {
         let view = view.read(app);
-        (view.sent, view.reported(view.sent), view.math_selected())
+        let now = view.math_selected();
+        (view.sent, view.reported(view.sent), now, view.graphic)
     });
     assert!(
         done,
-        "sent {sent}, reported {reported}, formula selected {now}, not {selected}"
+        "sent {sent}, reported {reported}, formula selected {now} at {place:?}, not {selected}"
     );
 }
 
