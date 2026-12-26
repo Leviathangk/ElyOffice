@@ -272,7 +272,8 @@ pub fn look(run: &Run, p: f64, at: Place, moved: (f32, f32)) -> Look {
     }
     let p = p as f32;
     let seat = (at.0 + moved.0, at.1 + moved.1, at.2, at.3);
-    match (run.class.as_str(), kind(&run.preset)) {
+    let kind = if run.fades { "" } else { kind(&run.preset) };
+    match (run.class.as_str(), kind) {
         ("entrance", kind) => {
             paced(kind, p, seat).unwrap_or_else(|| entrance(kind, &run.direction, p, (at, seat)))
         }
@@ -299,9 +300,8 @@ mod tests {
 
     use super::super::filters;
     use super::super::timeline::{
-        object_look, schedule,
-        tests::{AT, effect, target},
-        unit_look,
+        length, object_look, schedule, seconds, staggered,
+        tests::{AT, effect, near, target},
     };
     use super::*;
 
@@ -468,10 +468,26 @@ mod tests {
         }
     }
 
-    /// A letter's path takes it once its turn has come.
+    /// It goes once the first letter's turn has come.
     #[test]
-    fn a_letter_waits_in_place_for_its_path() {
-        let runs = schedule(&[Effect {
+    fn a_path_takes_its_letters_whole() {
+        let runs = schedule(&[by_letter()]);
+        for (t, want) in [
+            (0.4, 0.0),
+            (0.5, 0.25),
+            (1.0, 0.375),
+            (1.5, 0.5),
+            (9.0, 0.5),
+        ] {
+            assert_eq!(staggered(&runs, "7", t), None);
+            let seen = object_look(&runs, &target("7", true), t).shift.0;
+            assert!((seen - want).abs() < 1e-5, "at {t}: {seen}");
+        }
+        assert_eq!(length(&runs), 2.0, "all their turns still count");
+    }
+
+    fn by_letter() -> Effect {
+        Effect {
             hash: "7".into(),
             path: "M 0.25 0 L 0.5 0".into(),
             interval: 0.5,
@@ -479,20 +495,41 @@ mod tests {
             units: 2,
             cells: Arc::new([(1, 1, 1, 1, 0, 0), (3, 1, 1, 1, 0, 0)]),
             ..effect("ooo-motionpath-right", "with", 1.0, 0.0)
-        }]);
-        let across = |unit, t| {
-            let look = unit_look(&runs, &target("7", true), t, (&runs[0], unit, AT));
-            look.shift.0
+        }
+    }
+
+    /// A wipe goes along with what a path moved.
+    #[test]
+    fn what_a_path_moved_is_wiped_where_it_is() {
+        let wipe = |hash: &str| Effect {
+            hash: hash.into(),
+            direction: "from-left".into(),
+            ..effect("ooo-exit-wipe", "after", 1.0, 0.0)
         };
-        for (unit, t, want) in [
-            (0, 0.4, 0.0),
-            (0, 0.5, 0.25),
-            (1, 0.9, 0.0),
-            (1, 1.5, 0.375),
-            (1, 3.0, 0.5),
-        ] {
-            let seen = across(unit, t);
-            assert!((seen - want).abs() < 1e-5, "{unit} at {t}: {seen}");
+        let straight = Effect {
+            interval: 0.0,
+            units: 0,
+            ..by_letter()
+        };
+        for path in [straight.clone(), by_letter()] {
+            let runs = schedule(&[path, wipe("7")]);
+            let half = seconds(runs[1].begin) + 0.5;
+            let look = object_look(&runs, &target("7", true), half);
+            assert!((look.shift.0 - 0.5).abs() < 1e-5, "{look:?}");
+            // Half of what lies at 0.2 to 0.6 is gone.
+            assert!(near(look.clip, (0.4, 0.0, 1.0, 1.0)), "{look:?}");
+        }
+        // Lines may have left their box: it fades.
+        let line = Effect {
+            hash: "7_1".into(),
+            ..straight.clone()
+        };
+        for (path, wiped, fades) in [(line, "7", true), (straight, "7_1", false)] {
+            let runs = schedule(&[path, wipe(wiped)]);
+            assert_eq!(runs[1].fades, fades, "{wiped}");
+            let look = object_look(&runs, &target("7_1", true), seconds(runs[1].begin) + 0.5);
+            let want = if fades { (0.5, 0.0) } else { (1.0, 0.4) };
+            assert_eq!((look.opacity, look.clip.0), want, "{look:?}");
         }
     }
 

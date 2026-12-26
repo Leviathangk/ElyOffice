@@ -62,10 +62,12 @@ pub fn previous(slides: &[ShowSlide], place: Place) -> Place {
 
 /// Runs from entry: group `n` starts at `started[n]` seconds.
 pub fn runs(effects: &[Effect], started: &[f64]) -> Vec<Run> {
-    (groups(effects).iter().zip(started).enumerate())
-        .flat_map(|(n, (group, at))| {
-            (schedule(group).into_iter()).map(move |run| run.later(*at).clicked(n))
-        })
+    // What is still to be clicked counts too.
+    let whole = schedule(effects);
+    (groups(effects).iter().zip(started))
+        .flat_map(|(group, at)| (schedule(group).into_iter()).map(move |run| run.later(*at)))
+        .zip(&whole)
+        .map(|(run, whole)| run.within(whole))
         .collect()
 }
 
@@ -270,6 +272,31 @@ mod tests {
             }
         }
         assert_eq!(tried, 7 * 7 * 4 * 20);
+    }
+
+    /// A later click may be over before an earlier one.
+    #[test]
+    fn letters_have_their_turns_whatever_was_over_before() {
+        let all = (0.0, 0.0, 1.0, 1.0);
+        let target = timeline::Target {
+            hash: "one",
+            visible: true,
+            own: all,
+            shape: all,
+        };
+        let grow = |delay| Effect {
+            preset: "ooo-emphasis-grow-and-shrink".into(),
+            interval: 0.5,
+            by: 2,
+            units: 2,
+            cells: std::sync::Arc::new([(1, 1, 1, 1, 0, 0), (3, 1, 1, 1, 0, 0)]),
+            ..one("click", "emphasis", "one", (delay, 1.0, Some(1.0)))
+        };
+        let runs = runs(&[grow(3.0), grow(-4.0)], &[0.0, 0.0, 1.0]);
+        assert_eq!(timeline::staggered(&runs, "one", 3.75), Some(&runs[0]));
+        let seen = units::pieces(&runs, &target, (10.0, 10.0), 3.75).expect("under way");
+        let sizes: Vec<bool> = seen.iter().map(|piece| piece.look.scale.0 > 1.0).collect();
+        assert_eq!(sizes, [true, false], "the first letter alone");
     }
 
     /// The second click comes once the half round is whole.

@@ -91,11 +91,23 @@ pub struct Run {
     background: bool,
     /// The click it came with, 0 for none.
     click: usize,
+    /// Fades instead of cutting, all the slide long.
+    pub fades: bool,
 }
 
 impl Run {
-    pub fn clicked(self, click: usize) -> Run {
-        Run { click, ..self }
+    /// Its click and drawing, as in the whole list.
+    pub fn within(self, whole: &Run) -> Run {
+        Run {
+            click: whole.click,
+            fades: whole.fades,
+            ..self
+        }
+    }
+
+    /// Whether some layer is moved by both.
+    fn shares(&self, other: &Run) -> bool {
+        self.acts(&other.hash) || other.acts(&self.hash)
     }
 
     /// Whether the two share no moment.
@@ -163,7 +175,7 @@ impl Run {
     }
 
     /// Whether its units have turns, cut or not.
-    pub fn staggers(&self) -> bool {
+    fn staggers(&self) -> bool {
         !self.cells.is_empty() || self.round > self.duration
     }
 
@@ -243,6 +255,11 @@ pub fn schedule(effects: &[Effect]) -> Vec<Run> {
         let units = interval.saturating_mul(i64::from(effect.units));
         let round = duration.saturating_add(units);
         let times = effect.repeat.unwrap_or(1.0);
+        // Others may carry a path, but do not follow it.
+        let path = match effect.class.as_str() {
+            "entrance" | "exit" | "emphasis" => String::new(),
+            _ => effect.path.clone(),
+        };
         // A cast stops at the greatest number.
         let end = begin.saturating_add((round as f64 * times).round() as i64);
         // The kernel plays whole rounds, and one at least.
@@ -252,11 +269,6 @@ pub fn schedule(effects: &[Effect]) -> Vec<Run> {
             preset: effect.preset.clone(),
             class: effect.class.clone(),
             direction: effect.direction.clone(),
-            // Others may carry one, but do not follow it.
-            path: match effect.class.as_str() {
-                "entrance" | "exit" | "emphasis" => String::new(),
-                _ => effect.path.clone(),
-            },
             begin,
             end,
             over,
@@ -265,14 +277,39 @@ pub fn schedule(effects: &[Effect]) -> Vec<Run> {
             interval,
             round,
             by: effect.by,
-            cells: effect.cells.clone(),
+            // A path takes its text whole.
+            cells: match path.is_empty() {
+                true => effect.cells.clone(),
+                false => Arc::default(),
+            },
+            path,
             background: effect.background,
             click,
+            fades: false,
         });
         end_of_all = end_of_all.max(end);
         all_over = all_over.max(over);
     }
-    runs
+    let fades: Vec<bool> = (0..runs.len()).map(|at| only_fades(&runs, at)).collect();
+    (runs.into_iter().zip(fades))
+        .map(|(run, fades)| Run { fades, ..run })
+        .collect()
+}
+
+/// Whether one of a slide's effects gives up its shape.
+fn only_fades(runs: &[Run], at: usize) -> bool {
+    let run = &runs[at];
+    let mut others = (runs.iter().enumerate())
+        .filter(|(n, _)| *n != at)
+        .map(|(_, other)| other);
+    if filters::opens(run) {
+        let cuts = |other: &Run| other.staggers() || wipes(other) || filters::opens(other);
+        return run.staggers()
+            || others.any(|other| run.shares(other) && (!other.path.is_empty() || cuts(other)));
+    }
+    // A line may have left the box that is wiped.
+    let left = |other: &Run| !other.path.is_empty() && other.hash != run.hash;
+    wipes(run) && others.any(|other| left(other) && run.acts(&other.hash))
 }
 
 /// Like `schedule`, but what never stops plays one round.
@@ -294,30 +331,15 @@ pub fn seconds(ticks: i64) -> f64 {
     ticks as f64 / 1e6
 }
 
-/// Whether letters walked `run`: inside all that moves them.
-fn inner(runs: &[Run], target: &Target, run: &Run) -> bool {
-    !run.path.is_empty()
-        && !run.cells.is_empty()
-        && (cutters(runs, target.hash).into_iter()).any(|cut| std::ptr::eq(cut, run))
-}
-
-/// What `run` moves of the whole, and how far out.
-fn whole(runs: &[Run], target: &Target, run: &Run) -> (Place, u8) {
-    match inner(runs, target, run) {
-        true => (target.own, 0),
-        false => target.uncut(run),
-    }
-}
-
 /// The layer's look at `t`, all under way together.
 pub fn object_look(runs: &[Run], target: &Target, t: f64) -> Look {
-    let of = |run: &Run| (run.first(), whole(runs, target, run));
+    let of = |run: &Run| (run.first(), target.uncut(run));
     looks(runs, target, t, target.own, of, look)
 }
 
 /// Like `object_look`, but `filter` shows `part` alone.
 pub fn part_look(runs: &[Run], target: &Target, t: f64, (filter, part): (&Run, Place)) -> Look {
-    let of = |run: &Run| (run.first(), whole(runs, target, run));
+    let of = |run: &Run| (run.first(), target.uncut(run));
     looks(
         runs,
         target,
@@ -343,28 +365,21 @@ pub fn unit_look(
 ) -> Look {
     let of = |run: &Run| match std::ptr::eq(run, cut) {
         true => (run.lag(unit), (at, 0)),
-        false if inner(runs, target, run) => (run.first(), (at, 0)),
         false => (run.first(), target.uncut(run)),
     };
     looks(runs, target, t, at, of, look)
 }
 
-/// What cuts the layer; later ones overlapping it play whole.
+/// What cuts the layer's units; later ones overlapping play whole.
 fn cutters<'a>(runs: &'a [Run], hash: &str) -> Vec<&'a Run> {
-    let filter = |run: &Run| filters::opens(run) && !run.staggers();
     let mut all: Vec<&Run> = (runs.iter())
-        .filter(|run| run.acts(hash))
-        .filter(|run| !run.cells.is_empty() || filter(run) || wipes(run))
+        .filter(|run| run.acts(hash) && !run.cells.is_empty())
         .collect();
     // No later click changes one before; of several the finest.
     all.sort_by_key(|run| (run.click, run.begin, Reverse(run.by)));
     let mut cuts: Vec<&Run> = Vec::new();
-    for (at, run) in all.iter().enumerate() {
-        let units = !run.cells.is_empty();
-        // A wipe hides a filter's shape, not the letters' turns.
-        let free = (cuts.iter()).all(|cut| cut.apart(run))
-            && (units || (all[..at].iter()).all(|other| !wipes(other) || other.apart(run)));
-        if free && (units || filter(run)) {
+    for run in all {
+        if cuts.iter().all(|cut| cut.apart(run)) {
             cuts.push(run);
         }
     }
@@ -373,8 +388,8 @@ fn cutters<'a>(runs: &'a [Run], hash: &str) -> Vec<&'a Run> {
 
 /// The layer's filter at `t`, how far, and where.
 pub fn opening<'a>(runs: &'a [Run], target: &Target, t: f64) -> Option<(&'a Run, f64, Place)> {
-    let run = (cutters(runs, target.hash).into_iter())
-        .find(|run| run.cells.is_empty() && run.under_way(t))?;
+    let run = (runs.iter().filter(|run| run.acts(target.hash)))
+        .find(|run| !run.fades && run.under_way(t) && filters::opens(run))?;
     let p = run.progress(ticks(t), run.first());
     (0.0..1.0)
         .contains(&p)
@@ -384,7 +399,10 @@ pub fn opening<'a>(runs: &'a [Run], target: &Target, t: f64) -> Option<(&'a Run,
 /// What cuts the layer's units at `t`, or did last.
 pub fn staggered<'a>(runs: &'a [Run], hash: &str, t: f64) -> Option<&'a Run> {
     let t = ticks(t);
-    (cutters(runs, hash).into_iter()).rfind(|run| !run.cells.is_empty() && run.begin <= t)
+    // A later click may have begun earlier.
+    (cutters(runs, hash).into_iter())
+        .filter(|run| run.begin <= t)
+        .max_by_key(|run| run.begin)
 }
 
 /// Whether a unit has a place; empty paragraphs have none.

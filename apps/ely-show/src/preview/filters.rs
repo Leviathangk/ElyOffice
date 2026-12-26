@@ -178,10 +178,10 @@ mod tests {
     use ely_lok::show::Effect;
 
     use super::super::timeline::{
-        Look, object_look, schedule,
+        Look, schedule, seconds,
         tests::{effect, near, target},
     };
-    use super::*;
+    use super::{super::presets::look, *};
 
     const WHOLE: Place = (0.0, 0.0, 1.0, 1.0);
     const PAGE: (f32, f32) = (16.0, 9.0);
@@ -389,12 +389,10 @@ mod tests {
         assert_eq!(both[0].look, want);
     }
 
-    /// The first to cut keeps its shape; others go whole.
+    /// Whenever the other comes, and in whichever order.
     #[test]
-    fn a_filter_beside_an_earlier_one_only_fades() {
+    fn a_filter_keeps_its_shape_only_alone_on_its_object() {
         let split = one("ooo-entrance-split", "vertical-out", 2.0, 0.0);
-        let wheel = |delay| one("ooo-entrance-wheel", "1", 2.0, delay);
-        let wipe = |delay| one("ooo-entrance-wipe", "from-left", 2.0, delay);
         let letters = |delay| Effect {
             interval: 0.5,
             by: 2,
@@ -402,28 +400,63 @@ mod tests {
             cells: Arc::new([(1, 1, 1, 1, 0, 0), (3, 1, 1, 1, 0, 0)]),
             ..one("ooo-entrance-fade-in", "", 1.0, delay)
         };
-        let (kept, gone) = ([Some("split"); 2], [None; 2]);
-        // As the split comes first in the list, then second.
-        for (other, first, second) in [
-            (wheel(1.0), kept, kept),
-            (wheel(-0.5), [Some("wheel"), None], [Some("wheel"), None]),
-            (letters(1.0), kept, kept),
-            (letters(0.0), gone, gone),
-            (wipe(1.0), kept, kept),
-            (wipe(0.0), kept, gone),
-            (wipe(-0.5), gone, gone),
-            (one("ooo-exit-wipe", "to-left", 2.0, -0.5), gone, gone),
-            (one("ooo-exit-wipe", "to-left", 2.0, -2.0), kept, kept),
+        let wheel = one("ooo-entrance-wheel", "1", 2.0, 0.0);
+        let on = |hash: &str| Effect {
+            hash: hash.into(),
+            ..wheel.clone()
+        };
+        let filled = Effect {
+            cells: Arc::default(),
+            ..letters(0.0)
+        };
+        let path = Effect {
+            path: "M 0 0 L 0.4 0".into(),
+            ..one("ooo-motionpath-right", "", 1.0, 0.0)
+        };
+        for (other, drawn) in [
+            (wheel.clone(), false),
+            (letters(0.0), false),
+            (filled.clone(), false),
+            // Letters set, but none there: still a filter.
+            (
+                Effect {
+                    interval: 0.5,
+                    by: 2,
+                    ..wheel.clone()
+                },
+                false,
+            ),
+            (one("ooo-entrance-wipe", "from-left", 2.0, 0.0), false),
+            (one("ooo-exit-wipe", "to-left", 2.0, 0.0), false),
+            (path, false),
+            (on("7_1"), false),
+            (on("8"), true),
+            (Effect { units: 0, ..filled }, true),
+            (one("ooo-emphasis-grow-and-shrink", "", 1.0, 0.0), true),
         ] {
-            let lists = [[split.clone(), other.clone()], [other, split.clone()]];
-            for (list, want) in lists.into_iter().zip([first, second]) {
-                let runs = schedule(&list);
-                let opens = [0.4, 1.6].map(|t| {
-                    opening(&runs, &target("7", false), t).map(|(run, ..)| kind(&run.preset))
-                });
-                assert_eq!(opens, want, "{list:?}");
-                let look = object_look(&runs, &target("7", false), 0.9);
-                assert!(look.opacity > 0.0 && look.opacity < 1.0, "{look:?}");
+            for (delay, start) in [-5.0, 0.0, 1.0, 9.0]
+                .iter()
+                .flat_map(|delay| ["with", "click"].map(|start| (*delay, start)))
+            {
+                let other = Effect {
+                    delay,
+                    start: start.into(),
+                    ..other.clone()
+                };
+                for list in [[split.clone(), other.clone()], [other, split.clone()]] {
+                    let runs = schedule(&list);
+                    let run = (runs.iter().find(|run| kind(&run.preset) == "split")).expect("one");
+                    let half = seconds(run.begin) + 1.0;
+                    let open = opening(&runs, &target("7", false), half);
+                    let open = open.map(|(run, ..)| kind(&run.preset));
+                    assert_eq!(open, drawn.then_some("split"), "{list:?}");
+                    if !drawn {
+                        let faded = runs.iter().all(|run| run.fades || !opens(run));
+                        assert!(faded, "both fade: {list:?}");
+                        let look = look(run, 0.5, WHOLE, (0.0, 0.0));
+                        assert_eq!((look.opacity, look.clip), (0.5, WHOLE), "{list:?}");
+                    }
+                }
             }
         }
         // One that staggers itself fades by its letters.
