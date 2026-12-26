@@ -7,7 +7,7 @@
 
 上次扫描：2026-12-25T17:00:00Z
 
-Lody 协作（2026-12-25T02:12Z 起，用户定，取代 Cindy）：主会话 `lody://session/07fad421-27fb-40e8-bc47-30e47676ee9a?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor `lody://session/2ab467f9-abce-48c5-9523-fda3f9118853?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer `lody://session/92a67209-3efa-4989-a4af-c2e78bb78bb0?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer `lody://session/29451e03-ec79-426d-81c2-5c136d10139c?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在项目原目录、只读，结果自动回到主会话。
+Lody 协作（2026-12-25T02:12Z 起，用户定，取代 Cindy）：主会话 `lody://session/07fad421-27fb-40e8-bc47-30e47676ee9a?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor `lody://session/2ab467f9-abce-48c5-9523-fda3f9118853?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer `lody://session/fb1b6d17-faa3-4e85-abcd-34a1c65bc58d?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer `lody://session/29451e03-ec79-426d-81c2-5c136d10139c?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在项目原目录、只读，结果自动回到主会话。
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp；会话已归档）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -4348,6 +4348,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 改时另查出并已改：积分写成 `int _ {0} ^ {1}` 时，存成 DOCX 会丢掉上下限（内核导出只认 `csub`、`csup`）；故积分的上下限也画在正上、正下方，`\nolimits` 不起作用，帮助已写明；嵌套过深原来报成语法有误，改报无法转换
   - 测（2026-12-26T12:23Z，Linux x86 新服务器）：`ely-doc` 289 过、0 败，工作区 clippy 过；其后只改注释与帮助，公式与对话框的 33 条重跑通过，测过的代码与提交逐字一致。八处改法逐一去掉，各有测试变败（上下标只译一次那处是跑到时限，不是断言）。最大的公式按 23 种写法经 `formula.insert` 插入，存成 DOCX 与 FODT 再打开，都还在。没有测：Mac、Windows；没有用 Word 打开过；内核没改，`ely-lok` 没有重跑
   - 审 br r2 没有结论（e7385224，2026-12-26T12:39Z 与 12:43Z 各送一次）：reviewer 的模型（gpt-6.3-astra）两次都以 “flagged for possible cybersecurity risk” 拒答，没有读代码。不算一轮，也不算通过；没有再换说法试，没有换审查者，等用户定。此前 d895232b 起的提交不推送
+  - 用户 2026-12-26 要删掉 reviewer 会话、照原样重建：Lody 没有删除，旧会话 92a67209 已归档；新会话 fb1b6d17 用同一 Role、模型（gpt-6.3-astra，high）、目录与开场说明，br r2 于 18:09Z 重新送审
   - 完成标准：白名单每一项经真内核 `formula.insert` 后读回，核它解析成公式；译不了的报用户写的命令名，不报宏展开后的；八种语言的文案取自 writer
 
 - [!] R30.47 #271 之三：`ely-doc formula insert|list|set`。现有 `formula.insert` 插在用户光标处，按原文定位与列出全部都要新内核补丁；语法与 R30.46 一起定
@@ -4751,6 +4752,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 根因（三次同一个，产品缺陷）：Writer 把没排版的框放在 `FAR_AWAY`（`sw/source/core/inc/frmtool.hxx`，2147463647），公式刚插入时先报这个位置，几毫秒后才报真的。界面把它当真，页面滚到文档末尾，点击位置也按它算；上条的推断（文档尺寸很小）不对。只跑 `view::` 的测试约 70 秒一轮，改前 7 轮皆败，每轮败的不同
   - 改：`crates/ely-lok/src/events.rs` 的 `graphic_in` 不收这个位置，等排版后的那次报告；内核没改。测（2026-12-26，Linux x86）：`view::` 与 `events::` 243 条连跑 4 轮皆过，去掉修复则 9 条败，含新测试 `an_object_not_laid_out_is_told_with_its_place`。全量（`scripts/release-tests.sh`，c6a2840d，13:14:24Z 至 13:34:03Z，退出码 0）：124 个测试程序，5082 过、0 败、16 忽略，同一棵树工作区 clippy 过；像素核对只在 macOS 上跑，SKIP。其后只改了更新日志与本文件。Mac、Windows 没跑
   - 审 bs r1 没有结论（c6a2840d，2026-12-26T13:14Z）：reviewer 的模型以与 R30.46 相同的理由拒答，没有读代码；不算一轮，也不算通过。同一会话两个条目连着三次如此，此前的 R30.61 bq r2 还能审；没有重送，没有换审查者，等用户定
+  - reviewer 会话已照用户的话重建（见 R30.46），bs r1 于 2026-12-26T18:09Z 重新送审
   - Windows 装机停在内核一段（2026-12-26T06:48Z）：LibreOffice 的配置查出 Defender 扫描源码目录即拒绝编译；把 `engines/lo-src` 加进排除要用户点名同意，等答复
   - Windows 的目录权限（2026-12-26T08:16Z）：`C:\ely`、`C:\cygwin64`、`C:\ely-setup` 原先任何登录账户都能写，已关掉继承、去掉 Authenticated Users、给装机账户完全控制；原权限只备份了这三个目录本身，在那台的 `C:\ely-setup\acl`，以 `icacls C:\ /restore` 还原。改后装机账户仍能写检出、起 Cygwin 与 cargo
   - 没收紧的：`engines/lo-src` 里的目录自带人人可写的条目，不随上层（只查了四层，157 处），Cygwin 的 `home`、`tmp`、`var`、`dev`、`etc` 下另有 9 处；登记运行器之前须逐个拒绝运行器账户写，并以该账户实测
@@ -4837,6 +4839,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r3（末轮）打回两处（`tasks/reviews/R30-bj-r3.md`，2026-12-26T02:19Z），对照源码皆说得通，没有实测；三轮已满，照上条止损，这条待办按 `[!]` 算，不挡 0.1.23。余项发布后立条：`machine-windows.sh` 删 `C:\cygwin64` 之前再核一次归属；没配置过的内核树以内容而非缺失判断是否取全（截断时现在会败在 `scripts/apply-lo-patches.sh`，不会悄悄编错）。ad93ed44 比已推送的版本只少错，随 R30.60 过审后一起推送
   - 待办：R30.46、R30.47、R30.60、R30.61 做完后，更新日志加 #271 的条目、改 #273 的条目，发布记录的 #271 与 #273 一行改写、发布记录的补丁范围与天数随改、更新日志的日期改为推标签那天；R30.47 要新内核补丁，四棵共享引擎树须重建并重过 `scripts/share-check.sh`
   - 待办：三端 `bench.py` 全量基准与 `firsts.py`，记录入库、慢过三成的写原因，`baseline.py --check 0.1.23` 三端过，量的机器与能否同 0.1.22 比写进发布记录；其后的提交在四端跑 `release-tests.sh`，结果记在此，标签打在测过的提交上
+  - Mac 两棵共享引擎树已到补丁 0259（81d5c73d，2026-12-26T18:02Z 与 18:04Z）：`scripts/build-libreoffice.sh` 与 `scripts/share-check.sh` 退出码皆 0，内核 arm64 17764bde、Intel d4242087；两端全量测试以 f0e0e54b 于 18:05Z 起跑，先 arm64 后 Intel。Windows（ExoRig）18:07Z 起重编，都还没有结果
 - [ ] R30.91 0.1.23 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R30.90。文件：`docs/acceptance.md`
