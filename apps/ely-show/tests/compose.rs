@@ -16,6 +16,11 @@ mod timeline;
 mod presets;
 
 #[cfg(target_os = "macos")]
+#[path = "../src/preview/filters.rs"]
+#[allow(dead_code, unused_imports)]
+mod filters;
+
+#[cfg(target_os = "macos")]
 #[path = "../src/preview/units.rs"]
 #[allow(dead_code, unused_imports)]
 mod units;
@@ -126,6 +131,7 @@ fn main() {
         duration,
         delay: 0.0,
         direction: String::new(),
+        path: String::new(),
         repeat: Some(1.0),
         interval: 0.0,
         background: false,
@@ -166,6 +172,23 @@ fn main() {
     let (first, second) = (at(&shot, 0.1), at(&shot, 0.28));
     assert!(first[0] > 200 && first[1] < 50, "the first is {first:?}");
     assert!(second[0] < 50, "the second is {second:?}");
+    // Halfway a split shows the middle of its box.
+    let split = Effect {
+        direction: "vertical-out".into(),
+        ..effect("ooo-entrance-split", "entrance", 2.0)
+    };
+    let shot = shoot(Shot {
+        old: object(false),
+        new: plain([255, 0, 0, 255]),
+        preset: "cover-left",
+        runs: Some(timeline::schedule(&[split])),
+    });
+    let (middle, side) = (at(&shot, 0.12), at(&shot, 0.02));
+    assert!(
+        middle[0] > 200 && middle[1] < 50,
+        "the middle is {middle:?}"
+    );
+    assert!(side[0] < 50, "the side is {side:?}");
     println!("compose: halfway frames show both slides in order; exits stay gone");
 }
 

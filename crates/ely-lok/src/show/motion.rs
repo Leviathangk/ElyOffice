@@ -70,6 +70,8 @@ pub struct Effect {
     pub delay: f64,
     /// from-left, to-top and such; else the kernel's own word.
     pub direction: String,
+    /// Where a motion path goes, in shares of the slide.
+    pub path: String,
     /// How often it plays; `None` never stops.
     pub repeat: Option<f64>,
     /// Seconds between text units; 0 for none.
@@ -154,6 +156,7 @@ pub(super) fn effects_of(value: &Value) -> io::Result<Vec<Effect>> {
                 duration: number(item, "duration")?,
                 delay: number(item, "delay")?,
                 direction: text(item, "direction")?,
+                path: text(item, "path")?,
                 repeat: Some(number(item, "repeat")?).filter(|times| *times >= 0.0),
                 interval: number(item, "interval")?,
                 background: (item["background"].as_bool())

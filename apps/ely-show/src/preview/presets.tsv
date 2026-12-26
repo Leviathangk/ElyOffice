@@ -1,0 +1,207 @@
+libo-physics-fall	no	physics
+libo-physics-fall-fade-out	no	physics
+libo-physics-shoot-left-return	no	turns, physics
+libo-physics-shoot-right-return	no	turns, physics
+ooo-emphasis-blast	no	colour
+ooo-emphasis-blink	drawn
+ooo-emphasis-bold-flash	no	colour, text style
+ooo-emphasis-bold-reveal	no	colour, text style
+ooo-emphasis-color-blend	no	colour
+ooo-emphasis-color-over-by-letter	no	colour
+ooo-emphasis-color-over-by-word	no	colour
+ooo-emphasis-complementary-color	no	colour
+ooo-emphasis-complementary-color-2	no	colour
+ooo-emphasis-contrasting-color	no	colour
+ooo-emphasis-darken	no	colour
+ooo-emphasis-desaturate	no	colour
+ooo-emphasis-fill-color	no	colour
+ooo-emphasis-flash-bulb	near
+ooo-emphasis-flicker	no	colour
+ooo-emphasis-font	no	colour, text style
+ooo-emphasis-font-color	no	colour
+ooo-emphasis-font-size	no	text style
+ooo-emphasis-font-style	no	colour, text style
+ooo-emphasis-grow-and-shrink	near
+ooo-emphasis-grow-with-color	no	colour, text style
+ooo-emphasis-lighten	no	colour
+ooo-emphasis-line-color	no	colour
+ooo-emphasis-reveal-underline	no	colour, text style
+ooo-emphasis-shimmer	no	turns, colour
+ooo-emphasis-spin	no	turns
+ooo-emphasis-style-emphasis	no	colour, text style
+ooo-emphasis-teeter	no	turns, colour
+ooo-emphasis-transparency	no	moves or scales of its own
+ooo-emphasis-vertical-highlight	no	colour
+ooo-emphasis-wave	no	turns, path
+ooo-entrance-appear	drawn
+ooo-entrance-ascend	near
+ooo-entrance-boomerang	near
+ooo-entrance-bounce	no	filter barWipe
+ooo-entrance-box	no	filter irisWipe
+ooo-entrance-breaks	no	moves or scales of its own
+ooo-entrance-center-revolve	no	colour
+ooo-entrance-checkerboard	no	filter checkerBoardWipe
+ooo-entrance-circle	no	filter ellipseWipe
+ooo-entrance-clock-wipe	no	filter clockWipe
+ooo-entrance-colored-lettering	no	colour
+ooo-entrance-compress	no	moves or scales of its own
+ooo-entrance-curve-up	no	path
+ooo-entrance-descend	near
+ooo-entrance-diagonal-squares	near
+ooo-entrance-diamond	no	filter irisWipe
+ooo-entrance-dissolve-in	no	filter dissolve
+ooo-entrance-ease-in	no	filter barWipe
+ooo-entrance-expand	drawn
+ooo-entrance-fade-in	near
+ooo-entrance-fade-in-and-swivel	near
+ooo-entrance-fade-in-and-zoom	near
+ooo-entrance-falling-in	no	turns
+ooo-entrance-flash-once	no	moves or scales of its own
+ooo-entrance-flip	near
+ooo-entrance-float	near
+ooo-entrance-fly-in	near
+ooo-entrance-fly-in-slow	no	moves or scales of its own
+ooo-entrance-fold	no	moves or scales of its own
+ooo-entrance-glide	no	moves or scales of its own
+ooo-entrance-magnify	no	moves or scales of its own
+ooo-entrance-movie-credits	no	moves or scales of its own
+ooo-entrance-oval	no	filter ellipseWipe
+ooo-entrance-peek-in	no	filter slideWipe
+ooo-entrance-pinwheel	no	turns
+ooo-entrance-plus	no	filter fourBoxWipe
+ooo-entrance-random	no	moves or scales of its own
+ooo-entrance-random-bars	near
+ooo-entrance-rise-up	no	moves or scales of its own
+ooo-entrance-sling	no	turns
+ooo-entrance-snake-wipe	no	filter snakeWipe
+ooo-entrance-spin-in	no	turns
+ooo-entrance-spiral-in	no	moves or scales of its own
+ooo-entrance-spiral-wipe	no	filter spiralWipe
+ooo-entrance-split	drawn
+ooo-entrance-stretchy	no	moves or scales of its own
+ooo-entrance-swivel	no	moves or scales of its own
+ooo-entrance-thread	no	moves or scales of its own
+ooo-entrance-turn-and-grow	near
+ooo-entrance-unfold	no	moves or scales of its own
+ooo-entrance-venetian-blinds	no	filter blindsWipe
+ooo-entrance-wedge	no	filter fanWipe
+ooo-entrance-wheel	near
+ooo-entrance-whip	drawn
+ooo-entrance-wipe	near
+ooo-entrance-zoom	near
+ooo-exit-ascend	near
+ooo-exit-boomerang	no	turns
+ooo-exit-bounce	no	filter barWipe
+ooo-exit-box	no	filter irisWipe
+ooo-exit-breaks	no	moves or scales of its own
+ooo-exit-center-revolve	no	moves or scales of its own
+ooo-exit-checkerboard	no	filter checkerBoardWipe
+ooo-exit-circle	no	filter ellipseWipe
+ooo-exit-collapse	no	colour
+ooo-exit-colored-lettering	no	colour
+ooo-exit-contract	no	moves or scales of its own
+ooo-exit-crawl-out	no	moves or scales of its own
+ooo-exit-curve-down	no	path
+ooo-exit-descend	near
+ooo-exit-diagonal-squares	no	filter waterfallWipe
+ooo-exit-diamond	no	filter irisWipe
+ooo-exit-disappear	drawn
+ooo-exit-dissolve	no	filter dissolve
+ooo-exit-ease-out	no	moves or scales of its own
+ooo-exit-fade-out	near
+ooo-exit-fade-out-and-swivel	no	moves or scales of its own
+ooo-exit-fade-out-and-zoom	near
+ooo-exit-flash-once	no	moves or scales of its own
+ooo-exit-flip	no	turns
+ooo-exit-float	near
+ooo-exit-fly-out	near
+ooo-exit-fold	no	moves or scales of its own
+ooo-exit-glide	no	moves or scales of its own
+ooo-exit-magnify	no	moves or scales of its own
+ooo-exit-movie-credits	no	moves or scales of its own
+ooo-exit-peek-out	no	filter slideWipe
+ooo-exit-pinwheel	no	turns
+ooo-exit-plus	no	filter fourBoxWipe
+ooo-exit-random	no	moves or scales of its own
+ooo-exit-random-bars	no	filter randomBarWipe
+ooo-exit-sink-down	no	moves or scales of its own
+ooo-exit-sling	no	turns
+ooo-exit-spin-out	no	turns
+ooo-exit-spiral-out	no	moves or scales of its own
+ooo-exit-split	no	filter barnDoorWipe
+ooo-exit-stretchy	no	moves or scales of its own
+ooo-exit-swish	no	turns
+ooo-exit-swivel	no	moves or scales of its own
+ooo-exit-thread	no	moves or scales of its own
+ooo-exit-turn-and-grow	no	turns
+ooo-exit-unfold	no	moves or scales of its own
+ooo-exit-venetian-blinds	no	filter blindsWipe
+ooo-exit-wedge	no	filter fanWipe
+ooo-exit-wheel	no	filter pinWheelWipe
+ooo-exit-whip	no	moves or scales of its own
+ooo-exit-wipe	near
+ooo-exit-zoom	near
+ooo-motionpath-4-point-star	no	curved or relative path
+ooo-motionpath-5-point-star	no	curved or relative path
+ooo-motionpath-6-point-star	no	curved or relative path
+ooo-motionpath-8-point-star	no	curved or relative path
+ooo-motionpath-arc-down	no	curved or relative path
+ooo-motionpath-arc-left	no	curved or relative path
+ooo-motionpath-arc-right	no	curved or relative path
+ooo-motionpath-arc-up	no	curved or relative path
+ooo-motionpath-bean	no	curved or relative path
+ooo-motionpath-bounce-left	no	curved or relative path
+ooo-motionpath-bounce-right	no	curved or relative path
+ooo-motionpath-buzz-saw	no	curved or relative path
+ooo-motionpath-circle	no	curved or relative path
+ooo-motionpath-clover	no	curved or relative path
+ooo-motionpath-crescent-moon	no	curved or relative path
+ooo-motionpath-curved-square	no	curved or relative path
+ooo-motionpath-curved-x	no	curved or relative path
+ooo-motionpath-curvy-left	no	curved or relative path
+ooo-motionpath-curvy-right	no	curved or relative path
+ooo-motionpath-curvy-star	no	curved or relative path
+ooo-motionpath-decaying-wave	no	curved or relative path
+ooo-motionpath-diagonal-down-right	drawn
+ooo-motionpath-diagonal-up-right	drawn
+ooo-motionpath-diamond	no	curved or relative path
+ooo-motionpath-down	drawn
+ooo-motionpath-equal-triangle	no	curved or relative path
+ooo-motionpath-figure-8-four	no	curved or relative path
+ooo-motionpath-funnel	no	curved or relative path
+ooo-motionpath-heart	no	curved or relative path
+ooo-motionpath-heartbeat	no	curved or relative path
+ooo-motionpath-hexagon	no	curved or relative path
+ooo-motionpath-horizontal-figure-8	no	curved or relative path
+ooo-motionpath-inverted-square	no	curved or relative path
+ooo-motionpath-inverted-triangle	no	curved or relative path
+ooo-motionpath-left	drawn
+ooo-motionpath-loop-de-loop	no	curved or relative path
+ooo-motionpath-neutron	no	curved or relative path
+ooo-motionpath-octagon	no	curved or relative path
+ooo-motionpath-oval	no	curved or relative path
+ooo-motionpath-parallelogram	no	curved or relative path
+ooo-motionpath-peanut	no	curved or relative path
+ooo-motionpath-pentagon	no	curved or relative path
+ooo-motionpath-pointy-star	no	curved or relative path
+ooo-motionpath-right	drawn
+ooo-motionpath-right-triangle	no	curved or relative path
+ooo-motionpath-s-curve-1	no	curved or relative path
+ooo-motionpath-s-curve-2	no	curved or relative path
+ooo-motionpath-sine-wave	no	curved or relative path
+ooo-motionpath-spiral-left	no	curved or relative path
+ooo-motionpath-spiral-right	no	curved or relative path
+ooo-motionpath-spring	no	curved or relative path
+ooo-motionpath-square	no	curved or relative path
+ooo-motionpath-stairs-down	no	curved or relative path
+ooo-motionpath-swoosh	no	curved or relative path
+ooo-motionpath-teardrop	no	curved or relative path
+ooo-motionpath-trapezoid	no	curved or relative path
+ooo-motionpath-turn-down	no	curved or relative path
+ooo-motionpath-turn-down-right	no	curved or relative path
+ooo-motionpath-turn-up	no	curved or relative path
+ooo-motionpath-turn-up-right	no	curved or relative path
+ooo-motionpath-up	drawn
+ooo-motionpath-vertical-figure-8	no	curved or relative path
+ooo-motionpath-wave	no	curved or relative path
+ooo-motionpath-zigzag	drawn

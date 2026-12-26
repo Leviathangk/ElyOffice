@@ -4,7 +4,7 @@ use std::{sync::Arc, time::Duration};
 
 use ely_lok::show::{Cell, Effect};
 
-use super::presets::look;
+use super::{filters, presets::look};
 
 /// Four shares of the slide, or of an object.
 pub type Place = (f32, f32, f32, f32);
@@ -68,6 +68,7 @@ pub struct Run {
     pub preset: String,
     pub class: String,
     pub direction: String,
+    pub path: String,
     pub begin: i64,
     /// When what follows may start.
     pub end: i64,
@@ -229,6 +230,7 @@ pub fn schedule(effects: &[Effect]) -> Vec<Run> {
             preset: effect.preset.clone(),
             class: effect.class.clone(),
             direction: effect.direction.clone(),
+            path: effect.path.clone(),
             begin,
             end,
             over,
@@ -267,9 +269,27 @@ pub fn seconds(ticks: i64) -> f64 {
 
 /// The layer's look at `t`, all under way together.
 pub fn object_look(runs: &[Run], target: &Target, t: f64) -> Look {
-    looks(runs, target, t, target.own, |run| {
-        (run.first(), target.uncut(run))
-    })
+    let of = |run: &Run| (run.first(), target.uncut(run));
+    looks(runs, target, t, target.own, of, look)
+}
+
+/// Like `object_look`, but `filter` shows `part` alone.
+pub fn part_look(runs: &[Run], target: &Target, t: f64, (filter, part): (&Run, Place)) -> Look {
+    let of = |run: &Run| (run.first(), target.uncut(run));
+    looks(
+        runs,
+        target,
+        t,
+        target.own,
+        of,
+        |run, p, at| match std::ptr::eq(run, filter) {
+            true => Look {
+                clip: part,
+                ..Look::SHOWN
+            },
+            false => look(run, p, at),
+        },
+    )
 }
 
 /// Like `object_look` for one unit of `cut`, which lies `at`.
@@ -279,10 +299,31 @@ pub fn unit_look(
     t: f64,
     (cut, unit, at): (&Run, usize, Place),
 ) -> Look {
-    looks(runs, target, t, at, |run| match std::ptr::eq(run, cut) {
+    let of = |run: &Run| match std::ptr::eq(run, cut) {
         true => (run.lag(unit), (at, 0)),
         false => (run.first(), target.uncut(run)),
-    })
+    };
+    looks(runs, target, t, at, of, look)
+}
+
+/// The layer's filter at `t`, how far, and where.
+pub fn opening<'a>(runs: &'a [Run], target: &Target, t: f64) -> Option<(&'a Run, f64, Place)> {
+    let cutting = || {
+        (runs.iter().filter(|run| run.acts(target.hash)))
+            .filter(|run| filters::opens(run) || !run.cells.is_empty())
+    };
+    let run = cutting().find(|run| run.under_way(t) && run.cells.is_empty())?;
+    // Beside another that cuts it fades, all its time.
+    let before = |a: &Run, b: &Run| !a.endless && a.over <= b.begin;
+    if cutting()
+        .any(|other| !(std::ptr::eq(other, run) || before(run, other) || before(other, run)))
+    {
+        return None;
+    }
+    let p = run.progress(ticks(t), run.first());
+    (0.0..1.0)
+        .contains(&p)
+        .then(|| (run, p, target.uncut(run).0))
 }
 
 /// What cuts the layer at `t`, or did last.
@@ -354,6 +395,7 @@ fn looks(
     t: f64,
     about: Place,
     of: impl Fn(&Run) -> (i64, (Place, u8)),
+    seen: impl Fn(&Run, f64, Place) -> Look,
 ) -> Look {
     let now = ticks(t);
     let own = || runs.iter().filter(|run| run.acts(target.hash));
@@ -365,10 +407,17 @@ fn looks(
         visible: there,
         ..Look::SHOWN
     };
-    let mut parts: Vec<(u8, Place, Look)> = (own().filter(|run| run.under_way(t)))
+    // An object stays where the path begun last took it.
+    let path =
+        (own().filter(|run| !run.path.is_empty() && run.begin <= now)).max_by_key(|run| run.begin);
+    let acting = |run: &&Run| match run.path.is_empty() {
+        true => run.under_way(t),
+        false => path.is_some_and(|path| std::ptr::eq(*run, path)),
+    };
+    let mut parts: Vec<(u8, Place, Look)> = (own().filter(acting))
         .map(|run| {
             let (lag, (at, level)) = of(run);
-            (level, at, look(run, run.progress(now, lag), at))
+            (level, at, seen(run, run.progress(now, lag), at))
         })
         .collect();
     // Letters first, then what carries them, out to the shape.
@@ -402,9 +451,9 @@ pub fn length(runs: &[Run]) -> f64 {
 pub(super) mod tests {
     use super::*;
 
-    const AT: Place = (0.2, 0.3, 0.4, 0.1);
+    pub const AT: Place = (0.2, 0.3, 0.4, 0.1);
 
-    fn target(hash: &str, visible: bool) -> Target<'_> {
+    pub fn target(hash: &str, visible: bool) -> Target<'_> {
         Target {
             hash,
             visible,
@@ -413,7 +462,7 @@ pub(super) mod tests {
         }
     }
 
-    fn effect(preset: &str, start: &str, duration: f64, delay: f64) -> Effect {
+    pub fn effect(preset: &str, start: &str, duration: f64, delay: f64) -> Effect {
         Effect {
             preset: preset.into(),
             label: String::new(),
@@ -424,6 +473,7 @@ pub(super) mod tests {
             duration,
             delay,
             direction: String::new(),
+            path: String::new(),
             repeat: Some(1.0),
             interval: 0.0,
             background: false,
@@ -629,7 +679,7 @@ pub(super) mod tests {
 
     #[test]
     fn what_is_not_drawn_fades_and_never_waits() {
-        for preset in ["ooo-entrance-boomerang", "ooo-entrance-fade-in"] {
+        for preset in ["ooo-entrance-box", "ooo-entrance-fade-in"] {
             assert!((at(preset, "", 0.5).opacity - 0.5).abs() < 0.01, "{preset}");
             assert_eq!(at(preset, "", 1.0), Look::SHOWN, "{preset}");
         }
@@ -638,7 +688,7 @@ pub(super) mod tests {
         assert_eq!(at("ooo-exit-boomerang", "", 1.0), Look::HIDDEN);
         assert_eq!(at("ooo-entrance-appear", "", 0.01), Look::SHOWN);
         assert_eq!(at("ooo-exit-disappear", "", 0.5), Look::SHOWN);
-        let runs = schedule(&[effect("ooo-emphasis-flash-bulb", "click", 1.0, 0.0)]);
+        let runs = schedule(&[effect("ooo-emphasis-blast", "click", 1.0, 0.0)]);
         let still = object_look(&runs, &target(&runs[0].hash, true), 0.5);
         assert_eq!(still, Look::SHOWN, "emphasis stays as it is");
         // Up on the way in and out.

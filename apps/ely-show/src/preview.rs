@@ -16,6 +16,7 @@ use image::{Frame, ImageBuffer, Rgba};
 use crate::deck::Deck;
 
 pub(crate) mod compose;
+mod filters;
 mod presets;
 pub(crate) mod timeline;
 pub(crate) mod transition;
@@ -321,6 +322,7 @@ mod tests {
             duration: 0.5,
             delay: 0.0,
             direction: String::new(),
+            path: String::new(),
             repeat: Some(1.0),
             interval: 0.0,
             background: false,

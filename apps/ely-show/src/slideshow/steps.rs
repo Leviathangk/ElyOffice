@@ -106,6 +106,7 @@ mod tests {
             duration: 1.0,
             delay: 0.0,
             direction: String::new(),
+            path: String::new(),
             repeat: Some(1.0),
             interval: 0.0,
             background: false,

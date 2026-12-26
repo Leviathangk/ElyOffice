@@ -109,18 +109,156 @@ fn exit(kind: &str, direction: &str, p: f32, at: Place) -> Look {
     entrance(&entered, direction, 1.0 - p, at)
 }
 
+fn between(from: f32, to: f32, p: f32) -> f32 {
+    from + (to - from) * p
+}
+
+/// By way of `middle`, reached at half.
+fn by_way((from, middle, to): (f32, f32, f32), p: f32) -> f32 {
+    match p < 0.5 {
+        true => between(from, middle, p * 2.0),
+        false => between(middle, to, p * 2.0 - 1.0),
+    }
+}
+
+/// The kernel's ease when half the time slows down.
+fn slowing(p: f32) -> f32 {
+    // Full speed is a third above the mean.
+    match p < 0.5 {
+        true => p * 4.0 / 3.0,
+        false => 1.0 - (1.0 - p).powi(2) * 4.0 / 3.0,
+    }
+}
+
+/// An entrance that keeps the kernel's own pace, if one.
+fn paced(kind: &str, p: f32, at: Place) -> Option<Look> {
+    let (_, y, w, h) = at;
+    let left = 1.0 - p;
+    let faded = Look {
+        opacity: p,
+        ..Look::SHOWN
+    };
+    Some(match kind {
+        "expand" => Look {
+            scale: (between(0.7, 1.0, p), 1.0),
+            ..faded
+        },
+        // A picture cannot turn over: its back is its front.
+        "fade-in-and-swivel" => Look {
+            scale: ((2.5 * std::f32::consts::PI * p).sin().abs(), 1.0),
+            ..faded
+        },
+        // Nor can it lean: these three grow or slide upright.
+        "turn-and-grow" => Look {
+            scale: (p, p),
+            ..faded
+        },
+        "boomerang" => {
+            let (first, then) = (slowing((p * 2.0).min(1.0)), (p * 2.0 - 1.0).max(0.0));
+            // Speeding up is slowing down backward.
+            let then = 1.0 - slowing(1.0 - then);
+            let wide = between(between(1.0, 0.05, first), 1.0, then);
+            let down = between(between(-0.2, 0.1, first), 0.0, then);
+            Look {
+                opacity: slowing(p),
+                scale: (wide, 1.0),
+                shift: (0.4 * (1.0 - first), down),
+                ..Look::SHOWN
+            }
+        }
+        "flip" => {
+            let there = 1.0 - (2.0 * p - 1.0).abs();
+            Look {
+                scale: ((1.0 - 2.0 * there).abs(), 1.0),
+                shift: (0.5 * w * slowing(there), -(y + h) * left),
+                ..Look::SHOWN
+            }
+        }
+        "whip" => {
+            let grown = |size: f32| by_way((0.1, 1.0 + 0.01 / size.max(0.001), 1.0), p);
+            Look {
+                opacity: (p * 2.0).min(1.0),
+                scale: (grown(w), grown(h)),
+                shift: (by_way((0.0, 0.1, 0.0), p), 0.0),
+                ..Look::SHOWN
+            }
+        }
+        _ => return None,
+    })
+}
+
+/// A flash: half faint and a little larger.
+fn flash(p: f32) -> Look {
+    let faint = (p / 0.2).min((1.0 - p) / 0.2).min(1.0);
+    let large = 1.0 + 0.05 * (1.0 - (2.0 * p - 1.0).abs());
+    Look {
+        opacity: 1.0 - 0.5 * faint,
+        scale: (large, large),
+        ..Look::SHOWN
+    }
+}
+
+/// Where a kernel path is at share `p`.
+fn along(path: &str, p: f32) -> Option<(f32, f32)> {
+    let points = points(path)?;
+    let far = |a: (f32, f32), b: (f32, f32)| (b.0 - a.0).hypot(b.1 - a.1);
+    let whole: f32 = points.windows(2).map(|two| far(two[0], two[1])).sum();
+    let mut left = whole * p.clamp(0.0, 1.0);
+    for two in points.windows(2) {
+        let long = far(two[0], two[1]);
+        if left <= long && long > 0.0 {
+            let share = left / long;
+            return Some((
+                between(two[0].0, two[1].0, share),
+                between(two[0].1, two[1].1, share),
+            ));
+        }
+        left -= long;
+    }
+    points.last().copied()
+}
+
+/// The corners of straight lines; `None` for any other path.
+fn points(path: &str) -> Option<Vec<(f32, f32)>> {
+    let mut points = Vec::new();
+    let mut words = path.split_whitespace();
+    while let Some(word) = words.next() {
+        let x = match word {
+            "M" if points.is_empty() => words.next()?,
+            "L" if !points.is_empty() => words.next()?,
+            _ => return None,
+        };
+        points.push((x.parse().ok()?, words.next()?.parse().ok()?));
+    }
+    (!points.is_empty()).then_some(points)
+}
+
+/// The preset's name without its class.
+pub fn kind(preset: &str) -> &str {
+    (preset.strip_prefix("ooo-"))
+        .and_then(|rest| rest.split_once('-'))
+        .map_or("", |(_, kind)| kind)
+}
+
 /// What `run` at progress `p` makes of what lies `at`.
 pub fn look(run: &Run, p: f64, at: Place) -> Look {
+    if !run.path.is_empty() {
+        // Any but straight lines leaves the object as it is.
+        let shift = along(&run.path, p as f32).unwrap_or_default();
+        return Look {
+            shift,
+            ..Look::SHOWN
+        };
+    }
     // Before and after, `turn` alone tells.
     if !(0.0..1.0).contains(&p) {
         return Look::SHOWN;
     }
     let p = p as f32;
-    let kind = (run.preset.strip_prefix("ooo-"))
-        .and_then(|rest| rest.split_once('-'))
-        .map_or("", |(_, kind)| kind);
-    match (run.class.as_str(), kind) {
-        ("entrance", kind) => entrance(kind, &run.direction, p, at),
+    match (run.class.as_str(), kind(&run.preset)) {
+        ("entrance", kind) => {
+            paced(kind, p, at).unwrap_or_else(|| entrance(kind, &run.direction, p, at))
+        }
         ("exit", kind) => exit(kind, &run.direction, p, at),
         ("emphasis", "grow-and-shrink") => {
             let large = 1.0 + 0.5 * (1.0 - (2.0 * p - 1.0).abs());
@@ -129,8 +267,153 @@ pub fn look(run: &Run, p: f64, at: Place) -> Look {
                 ..Look::SHOWN
             }
         }
+        ("emphasis", "flash-bulb") => flash(p),
         ("emphasis", "blink") if p < 0.5 => Look::HIDDEN,
         // Not drawn: the object stays as it is.
         _ => Look::SHOWN,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ely_lok::show::Effect;
+
+    use super::super::filters;
+    use super::super::timeline::{
+        object_look, schedule,
+        tests::{AT, effect, target},
+    };
+    use super::*;
+
+    /// Every preset of the kernel's: drawn, near it, or no.
+    const TABLE: &str = include_str!("presets.tsv");
+
+    #[test]
+    fn a_path_is_walked_at_one_speed() {
+        let near = |a: Option<(f32, f32)>, b: (f32, f32)| {
+            let a = a.expect("a path");
+            (a.0 - b.0).hypot(a.1 - b.1) < 1e-4
+        };
+        let right = "M -4.58333E-006 1.48148E-006 L 0.1125 -0.00023";
+        assert!(near(along(right, 0.0), (0.0, 0.0)));
+        assert!(near(along(right, 0.5), (0.05625, -0.000115)));
+        assert!(near(along(right, 1.0), (0.1125, -0.00023)));
+        // Three to the right, then one down.
+        let corner = "M 0 0 L 0.3 0 L 0.3 0.1";
+        assert!(near(along(corner, 0.375), (0.15, 0.0)));
+        assert!(near(along(corner, 0.875), (0.3, 0.05)));
+        for other in ["", "L 0 0", "M 0 0 C 0 0 1 1 2 2", "M 0", "M 0 0 L 1 x"] {
+            assert_eq!(along(other, 0.5), None, "{other}");
+        }
+    }
+
+    /// Each entrance ends as the object lies.
+    #[test]
+    fn an_entrance_ends_in_place() {
+        let at = (0.2, 0.3, 0.4, 0.1);
+        for kind in [
+            "expand",
+            "fade-in-and-swivel",
+            "turn-and-grow",
+            "boomerang",
+            "flip",
+            "whip",
+        ] {
+            let look = paced(kind, 1.0, at).expect("drawn");
+            let off = [
+                look.opacity - 1.0,
+                look.scale.0 - 1.0,
+                look.scale.1 - 1.0,
+                look.shift.0,
+                look.shift.1,
+            ];
+            assert!(off.iter().all(|off| off.abs() < 1e-4), "{kind}: {off:?}");
+        }
+        let half = flash(0.5);
+        assert!((half.opacity - 0.5).abs() < 1e-4 && (half.scale.0 - 1.05).abs() < 1e-4);
+        assert!((flash(1.0).opacity - 1.0).abs() < 1e-4 && (flash(1.0).scale.0 - 1.0).abs() < 1e-4);
+    }
+
+    /// No preset goes undecided; `no` fades or stays still.
+    #[test]
+    fn every_preset_is_drawn_as_the_table_says() {
+        let mut ways = 0;
+        for line in TABLE.lines() {
+            let mut words = line.split('\t');
+            let (preset, state) = (words.next().expect("a name"), words.next());
+            assert_eq!(state == Some("no"), words.next().is_some(), "{line}: why");
+            let class = preset.split('-').nth(1).expect("a class");
+            if class == "motionpath" {
+                continue;
+            }
+            // Its look for each word a direction may be.
+            let looks = |preset: &str| -> Vec<Look> {
+                let words = [
+                    "",
+                    "from-left",
+                    "vertical-out",
+                    "vertical",
+                    "left-to-top",
+                    "1",
+                ];
+                (words.iter())
+                    .flat_map(|direction| {
+                        let one = Effect {
+                            class: class.into(),
+                            direction: (*direction).into(),
+                            ..effect(preset, "after", 1.0, 0.0)
+                        };
+                        let runs = schedule(&[one]);
+                        let target = target(preset, true);
+                        [0.2, 0.45, 0.8].map(|t| {
+                            let open = filters::pieces(&runs, &target, (16.0, 9.0), t);
+                            let open = open.and_then(|open| open.first().map(|one| one.look));
+                            open.unwrap_or_else(|| object_look(&runs, &target, t))
+                        })
+                    })
+                    .collect()
+            };
+            let plain = match class {
+                "entrance" => "ooo-entrance-fade-in",
+                "exit" => "ooo-exit-fade-out",
+                _ => "ooo-emphasis-none",
+            };
+            let own = looks(preset) != looks(plain) || preset == plain;
+            assert_eq!(own, state != Some("no"), "{line}");
+            ways += usize::from(own);
+        }
+        assert!(ways > 20, "{ways}");
+    }
+
+    /// A path's object stays at its end until another path.
+    #[test]
+    fn a_path_leaves_its_object_at_the_end() {
+        let path = |delay, path: &str| Effect {
+            hash: "7".into(),
+            path: path.into(),
+            ..effect("ooo-motionpath-right", "with", 1.0, delay)
+        };
+        let fade = Effect {
+            hash: "7".into(),
+            ..effect("ooo-exit-fade-out", "with", 1.0, 4.0)
+        };
+        let runs = schedule(&[path(1.0, "M 0 0 L 0.2 0"), path(3.0, "M 0 0 L 0 0.4"), fade]);
+        let shift = |t| object_look(&runs, &target("7", true), t).shift;
+        for (t, want) in [
+            (0.5, (0.0, 0.0)),
+            (1.5, (0.1, 0.0)),
+            (2.5, (0.2, 0.0)),
+            (3.5, (0.0, 0.2)),
+            (4.5, (0.0, 0.4)),
+        ] {
+            let seen = shift(t);
+            let off = (seen.0 - want.0).hypot(seen.1 - want.1);
+            assert!(off < 1e-5, "{t}: {seen:?}, not {want:?}");
+        }
+        let curve = schedule(&[path(0.0, "M 0 0 C 0 0 1 1 2 2")]);
+        assert_eq!(object_look(&curve, &target("7", true), 0.5), Look::SHOWN);
+        // Letters go one by one, and stay too.
+        let letters = &runs[0];
+        assert_eq!(look(letters, -0.5, AT), Look::SHOWN);
     }
 }

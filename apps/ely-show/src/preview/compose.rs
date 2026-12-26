@@ -5,7 +5,7 @@ use std::sync::Arc;
 use ely_lok::show::Part;
 use gpui::{AnyElement, IntoElement, ParentElement as _, RenderImage, Styled as _, div, img, px};
 
-use super::{timeline, transition, units};
+use super::{filters, timeline, transition, units};
 
 type Px = gpui::Pixels;
 /// A slide's layers, bottom first.
@@ -108,7 +108,9 @@ pub fn effects(
                     own: ink.unwrap_or(shape),
                     shape,
                 };
-                let seen = units::pieces(runs, &target, slide, t).unwrap_or_else(|| {
+                let cut = units::pieces(runs, &target, slide, t)
+                    .or_else(|| filters::pieces(runs, &target, slide, t));
+                let seen = cut.unwrap_or_else(|| {
                     let look = timeline::object_look(runs, &target, t);
                     let whole = units::Piece {
                         look,

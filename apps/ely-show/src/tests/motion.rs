@@ -396,3 +396,42 @@ fn two_effects_take_the_same_value_before_a_read() {
         "one step each"
     );
 }
+
+/// The preset table has exactly the kernel's presets.
+#[test]
+fn the_preset_table_is_the_kernels() {
+    let Some(install) = ely_lok::test_install() else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let share = match cfg!(target_os = "macos") {
+        true => "Resources",
+        false => "share",
+    };
+    let file = (install.parent().expect("a folder").join(share))
+        .join("config/soffice.cfg/simpress/effects.xml");
+    let kernel = std::fs::read_to_string(&file).expect("the kernel's presets");
+    let upto = |text: &str| text.split('"').next().expect("quoted").to_string();
+    let table: std::collections::BTreeMap<_, _> = include_str!("../preview/presets.tsv")
+        .lines()
+        .map(|line| line.split_once('\t').expect("a state"))
+        .collect();
+    let mut names = std::collections::BTreeSet::new();
+    for part in kernel.split("preset-id=\"").skip(1) {
+        let name = upto(part);
+        // Media commands move nothing.
+        if name.starts_with("ooo-media-") {
+            continue;
+        }
+        if name.starts_with("ooo-motionpath-") {
+            let path = part.split_once("path=\"").expect("a path").1;
+            let straight = !(upto(path).chars())
+                .any(|word| word.is_ascii_alphabetic() && !matches!(word, 'M' | 'L'));
+            let state = table.get(name.as_str()).copied();
+            assert_eq!(state == Some("drawn"), straight, "{name}: {state:?}");
+        }
+        names.insert(name);
+    }
+    assert!(names.len() > 200, "{}", names.len());
+    assert!(names.iter().map(String::as_str).eq(table.into_keys()));
+}

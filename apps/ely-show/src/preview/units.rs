@@ -146,6 +146,7 @@ mod tests {
             duration: 1.0,
             delay: 0.0,
             direction: String::new(),
+            path: String::new(),
             repeat,
             interval: 0.5,
             background: false,
@@ -254,7 +255,7 @@ mod tests {
             direction: "from-left".into(),
             ..effect(preset, Some(1.0))
         };
-        let letters = effect("ooo-emphasis-flash-bulb", Some(1.0));
+        let letters = effect("ooo-emphasis-blast", Some(1.0));
         let grown = [letters.clone(), whole("ooo-emphasis-grow-and-shrink")];
         let seen = at(&grown, true, 1.0).expect("under way");
         assert_eq!(seen.len(), 4, "{seen:?}");
@@ -283,7 +284,7 @@ mod tests {
             cells: Arc::default(),
             ..effect("ooo-emphasis-grow-and-shrink", Some(1.0))
         };
-        let letters = effect("ooo-emphasis-flash-bulb", Some(1.0));
+        let letters = effect("ooo-emphasis-blast", Some(1.0));
         let seen = at(&[letters, grow.clone(), grow], true, 1.0).expect("under way");
         assert_eq!(seen.len(), 4, "{seen:?}");
         for piece in seen {
@@ -361,7 +362,7 @@ mod tests {
                 (0, 0, 0, 0, 1, 0),
                 (100, 340, 800, 100, 2, 0),
             ]),
-            ..effect("ooo-emphasis-flash-bulb", Some(1.0))
+            ..effect("ooo-emphasis-blast", Some(1.0))
         };
         let letters = Effect {
             start: "with".into(),
