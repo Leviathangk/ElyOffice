@@ -169,9 +169,37 @@ fn the_largest_formulas_go_in_and_open_again() {
             let list = worker.values(&again, review::FORMULAS).expect("a list");
             let list = review::formulas(&list).expect("the list parses");
             assert_eq!(list.len(), 1, "{open} {most} as {kind}");
+            // Word's file is read into other words.
+            let read = list[0].as_deref().unwrap_or_default();
+            assert!(!read.is_empty(), "{open} {most} as {kind}");
             if kind == "fodt" {
-                assert_eq!(list[0].as_deref(), Some(&*star), "{open} {most}");
+                assert_eq!(read, star, "{open} {most}");
             }
+        }
+    }
+}
+
+#[test]
+fn the_largest_matrices_go_in_and_open_again() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let Some((mut worker, doc)) = blank(dir.path()) else {
+        return;
+    };
+    for (across, down) in [(32, 32), (256, 4), (4, 256)] {
+        let row = vec!["a"; across].join("&");
+        let rows = vec![row; down].join("\\\\");
+        let latex = format!("\\begin{{pmatrix}}{rows}\\end{{pmatrix}}");
+        let star = starmath(&latex).expect("it fits");
+        insert(&mut worker, &doc, &star);
+        let place = tempfile::tempdir_in(dir.path()).expect("a temp dir");
+        for kind in ["docx", "fodt"] {
+            let out = saved(&mut worker, &doc, place.path(), kind);
+            let again = worker.load(&ely_lok::file_url(&out)).expect("it opens");
+            let list = worker.values(&again, review::FORMULAS).expect("a list");
+            let list = review::formulas(&list).expect("the list parses");
+            let read = list[0].as_deref().unwrap_or_default();
+            let cells = read.matches('a').count() - read.matches("matrix").count();
+            assert_eq!(cells, across * down, "{across} by {down} as {kind}");
         }
     }
 }

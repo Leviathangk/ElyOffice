@@ -132,10 +132,45 @@ fn dollar_signs_and_spaces_around_it_count_only_as_places() {
 
 #[test]
 fn what_shows_nothing_is_empty() {
-    for nothing in ["", "  ", "\\!", "\\displaystyle", "%a"] {
+    for nothing in [
+        "",
+        "  ",
+        "\\!",
+        "\\displaystyle",
+        "%a",
+        "{}",
+        "{\\!}",
+        "\\,",
+        "\\quad",
+        "\\ ",
+        "~",
+        "{\\,}^{\\;}",
+        "\\text{ }",
+        "\\mathbf{\\,}",
+        "\\left.\\,\\right.",
+        "\\begin{matrix}\\,&\\\\&\\quad\\end{matrix}",
+        "\\begin{matrix}\\end{matrix}",
+    ] {
         refuses(nothing, Refusal::Empty);
     }
     reads("a\\!", "a");
+    reads("a\\ ", "a ~");
+    for shows in [
+        "\\frac{}{}",
+        "\\sqrt{}",
+        "\\hat{}",
+        "\\overline{}",
+        "\\left(\\right.",
+        "\\left.\\middle|\\right.",
+        "\\sum",
+        "(",
+        "7",
+        "\\text{a}",
+        "\\mathbb{R}",
+        "\\begin{matrix}\\,&a\\end{matrix}",
+    ] {
+        assert!(starmath(shows).is_ok(), "{shows}");
+    }
 }
 
 /// Twice the work a level would never end here.
@@ -157,12 +192,63 @@ fn too_many_operators_are_refused() {
     refuses(&format!("\\frac{{{}}}{{{}}}", sum(250), sum(250)), Refusal::Other);
 }
 
+/// The parser makes the same operators of other spellings.
+#[test]
+fn operators_count_however_they_are_typed() {
+    for (typed, star, most) in [
+        ("∑", "sum ", 123),
+        ("∫", "int ", 123),
+    ] {
+        let chain = |links: usize| format!("{}x", typed.repeat(links));
+        reads(&chain(most), &format!("{}x", star.repeat(most)));
+        refuses(&chain(most + 1), Refusal::Other);
+    }
+    // The parser spells these out, and stops at a thousand.
+    for typed in ["x\\ne ", "x≠", "x\\notin ", "x∉"] {
+        assert!(starmath(&typed.repeat(150)).is_ok(), "{typed}");
+        refuses(&typed.repeat(1200), Refusal::Other);
+    }
+    assert!(starmath(&format!("x{}", "⁺".repeat(400))).is_ok());
+    refuses(&format!("x{}", "⁺".repeat(500)), Refusal::Other);
+}
+
+#[test]
+fn a_matrix_filled_up_has_a_most() {
+    let rows = |across: usize, down: usize| {
+        let first = vec!["a"; across].join("&");
+        format!("\\begin{{matrix}}{first}{}\\end{{matrix}}", "\\\\a".repeat(down - 1))
+    };
+    for (across, down) in [(32, 32), (1024, 1), (1, 1024)] {
+        let star = starmath(&rows(across, down)).expect("it fits");
+        assert_eq!(star.matches(" # ").count(), (across - 1) * down);
+    }
+    for (across, down) in [(33, 32), (1025, 1), (1, 1025), (1000, 1000)] {
+        refuses(&rows(across, down), Refusal::Other);
+    }
+}
+
+#[test]
+fn a_text_too_long_is_not_read() {
+    assert!(starmath(&"文".repeat(LONGEST)).is_ok());
+    refuses(&"文".repeat(LONGEST + 1), Refusal::Other);
+}
+
+/// Looking ahead from each takes far longer.
+#[test]
+fn brackets_are_paired_in_one_pass() {
+    reads(&"(".repeat(LONGEST), &["\\("; LONGEST].join(" "));
+    reads(&"()".repeat(LONGEST / 2), &["(  )"; LONGEST / 2].join(" "));
+    reads("([)]", "( \\[ ) \\]");
+    reads("((a)", "\\( ( a )");
+    reads("(^2(a)", "\\( ^ {2} ( a )");
+}
+
 #[test]
 fn deep_nesting_is_refused_not_followed() {
     for (open, close) in [("{", "}"), ("(", ")"), ("\\sqrt{", "}"), ("x^{", "}")] {
         let nested = |deep: usize| format!("{}a{}", open.repeat(deep), close.repeat(deep));
         assert!(starmath(&nested(30)).is_ok(), "{open}");
-        for deep in [70, 5000] {
+        for deep in [70, 1000] {
             refuses(&nested(deep), Refusal::Other);
         }
     }

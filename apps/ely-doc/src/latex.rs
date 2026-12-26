@@ -10,6 +10,10 @@ const GROUP: usize = 24;
 const SIGN: usize = 3;
 /// More than it takes: a saved DOCX nests these deepest.
 const PREFIX: usize = 12;
+/// The most characters: the parser slows by their square.
+const LONGEST: usize = 10_000;
+/// The most cells of a matrix, short rows filled.
+const CELLS: usize = 1024;
 
 /// Why a formula has no StarMath.
 #[derive(Clone, Debug, PartialEq)]
@@ -277,40 +281,73 @@ const EXPANDED: &[(&str, &str)] = &[
 
 /// `latex` in StarMath.
 pub fn starmath(latex: &str) -> Result<String, Refusal> {
+    if latex.chars().nth(LONGEST).is_some() {
+        return Err(Refusal::Other);
+    }
     let tokens = Lexer::new(latex).lex_all();
     known(&tokens)?;
     let inner = undelimited(latex);
     let nodes = Parser::new(inner).parse().map_err(|why| {
-        // Well written, only nested past the parser's 32.
-        if why.message.contains("Recursion limit") {
+        // Well written, only past what the parser takes.
+        let past = ["Recursion limit", "Too many expansions"];
+        if past.iter().any(|limit| why.message.contains(limit)) {
             return Refusal::Other;
         }
         let skipped = latex.find(inner).unwrap_or(0);
         let at = why.loc.and_then(|loc| latex.get(..skipped + loc.start));
         Refusal::Invalid(at.map(|before| before.chars().count() + 1))
     })?;
-    let chained: usize = tokens
-        .iter()
-        .map(|token| match listed(token.text.as_str()) {
-            Some((_, Binary | Sign)) => SIGN,
-            Some((_, Prefix)) => PREFIX,
-            _ => 0,
-        })
-        .sum();
-    let room = STEPS.saturating_sub(chained) / GROUP;
-    match line(&nodes, room)? {
-        nothing if nothing.is_empty() => Err(Refusal::Empty),
-        star => Ok(star),
+    let mut tally = Tally::default();
+    let star = line(&nodes, &mut tally, 0)?;
+    if tally.shows {
+        Ok(star)
+    } else {
+        Err(Refusal::Empty)
     }
 }
 
-/// The text within its pair of dollar signs, if any.
+/// What the formula takes, counted as it is told.
+#[derive(Default)]
+struct Tally {
+    /// The groups inside one another.
+    deepest: usize,
+    /// The steps of the signs and operators.
+    spent: usize,
+    /// Something in it can be seen.
+    shows: bool,
+}
+
+impl Tally {
+    /// Goes into a group inside `depth` others.
+    fn enter(&mut self, depth: usize) -> Result<(), Refusal> {
+        self.deepest = self.deepest.max(depth + 1);
+        self.fits()
+    }
+
+    fn spend(&mut self, kind: Kind) -> Result<(), Refusal> {
+        self.spent += match kind {
+            Binary | Sign => SIGN,
+            Prefix => PREFIX,
+            Term => 0,
+        };
+        self.fits()
+    }
+
+    fn fits(&self) -> Result<(), Refusal> {
+        if self.deepest * GROUP + self.spent > STEPS {
+            return Err(Refusal::Other);
+        }
+        Ok(())
+    }
+}
+
+/// The text within its pair of dollar signs, or all.
 fn undelimited(latex: &str) -> &str {
     let text = latex.trim();
     ["$$", "$"]
         .iter()
         .find_map(|mark| text.strip_prefix(mark)?.strip_suffix(mark))
-        .unwrap_or(text)
+        .unwrap_or(latex)
 }
 
 /// Refuses the first command or environment outside the tables.
@@ -372,8 +409,8 @@ fn listed(text: &str) -> Option<(String, Kind)> {
 }
 
 /// `nodes` as one StarMath expression, no operand missing.
-fn line(nodes: &[ParseNode], room: usize) -> Result<String, Refusal> {
-    Ok(joined(items(nodes, room)?))
+fn line(nodes: &[ParseNode], tally: &mut Tally, depth: usize) -> Result<String, Refusal> {
+    Ok(joined(items(nodes, tally, depth)?))
 }
 
 fn joined(items: Vec<(String, Kind)>) -> String {
@@ -393,26 +430,30 @@ fn joined(items: Vec<(String, Kind)>) -> String {
     words.join(" ")
 }
 
-/// The words of `nodes`, nested `room` groups at most.
-fn items(nodes: &[ParseNode], room: usize) -> Result<Vec<(String, Kind)>, Refusal> {
-    if room == 0 {
-        return Err(Refusal::Other);
-    }
+/// The words of `nodes`, which `depth` groups hold.
+fn items(
+    nodes: &[ParseNode],
+    tally: &mut Tally,
+    depth: usize,
+) -> Result<Vec<(String, Kind)>, Refusal> {
+    tally.enter(depth)?;
+    let partners = partners(nodes);
     let mut out = Vec::new();
     let mut at = 0;
     while let Some(node) = nodes.get(at) {
         let rest = &nodes[at..];
-        if let Some((text, used)) = number(rest, room)? {
+        let partner = partners[at].map(|end| end - at);
+        if let Some((text, used)) = number(rest, tally, depth)? {
             out.push((text, Term));
             at += used;
-        } else if let Some((text, used)) = bracketed(rest, room)? {
+        } else if let Some((text, used)) = bracketed(rest, partner, tally, depth)? {
             out.push((text, Term));
             at += used;
         } else if let ParseNode::Styling { body, .. } = node {
-            out.extend(items(body, room - 1)?);
+            out.extend(items(body, tally, depth + 1)?);
             at += 1;
         } else {
-            out.extend(item(node, room)?);
+            out.extend(item(node, tally, depth)?);
             at += 1;
         }
     }
@@ -438,9 +479,9 @@ fn bare(node: &ParseNode) -> Option<&str> {
 }
 
 /// The scripts of a node in StarMath.
-fn scripted(node: &ParseNode, room: usize) -> Result<String, Refusal> {
+fn scripted(node: &ParseNode, tally: &mut Tally, depth: usize) -> Result<String, Refusal> {
     match node {
-        ParseNode::SupSub { sup, sub, .. } => scripts(["_", "^"], [sub, sup], room),
+        ParseNode::SupSub { sup, sub, .. } => scripts(["_", "^"], [sub, sup], tally, depth),
         _ => Ok(String::new()),
     }
 }
@@ -448,12 +489,13 @@ fn scripted(node: &ParseNode, room: usize) -> Result<String, Refusal> {
 fn scripts(
     marks: [&str; 2],
     nodes: [&Option<Box<ParseNode>>; 2],
-    room: usize,
+    tally: &mut Tally,
+    depth: usize,
 ) -> Result<String, Refusal> {
     let mut out = String::new();
     for (mark, node) in marks.into_iter().zip(nodes) {
         if let Some(node) = node {
-            out += &format!(" {mark} {}", group(node, room)?);
+            out += &format!(" {mark} {}", group(node, tally, depth)?);
         }
     }
     Ok(out)
@@ -465,7 +507,11 @@ fn digit(node: Option<&ParseNode>) -> Option<&str> {
 }
 
 /// Digits in a row, with the last one's scripts.
-fn number(nodes: &[ParseNode], room: usize) -> Result<Option<(String, usize)>, Refusal> {
+fn number(
+    nodes: &[ParseNode],
+    tally: &mut Tally,
+    depth: usize,
+) -> Result<Option<(String, usize)>, Refusal> {
     let mut text = String::new();
     let mut used = 0;
     while let Some(node) = nodes.get(used) {
@@ -489,51 +535,72 @@ fn number(nodes: &[ParseNode], room: usize) -> Result<Option<(String, usize)>, R
     if used == 0 {
         return Ok(None);
     }
+    tally.shows = true;
     if let Some(node @ ParseNode::SupSub { base, .. }) = nodes.get(used)
         && let Some(figure) = digit(base.as_deref())
     {
-        let scripts = scripted(node, room)?;
+        let scripts = scripted(node, tally, depth)?;
         return Ok(Some((format!("{text}{figure}{scripts}"), used + 1)));
     }
     Ok(Some((text, used)))
 }
 
-/// A bracket with its partner and all between, or alone.
-fn bracketed(nodes: &[ParseNode], room: usize) -> Result<Option<(String, usize)>, Refusal> {
-    let Some(text) = bare(&nodes[0]) else {
-        return Ok(None);
-    };
-    let Some((open, close, left, right)) = PAIRS
+/// A bracket's place in `PAIRS`, its opening, and its text.
+fn pair(node: &ParseNode) -> Option<(usize, &'static str, &str)> {
+    let text = bare(node)?;
+    let at = PAIRS
         .iter()
-        .find(|(open, close, ..)| *open == text || *close == text)
-    else {
-        return Ok(None);
-    };
-    if text == *open && sign(&nodes[0]).is_some() {
-        let mut within = 0;
-        for (at, node) in nodes.iter().enumerate() {
-            match bare(node) {
-                Some(text) if text == *open => within += 1,
-                Some(text) if text == *close => within -= 1,
-                _ => continue,
+        .position(|(open, close, ..)| *open == text || *close == text)?;
+    Some((at, PAIRS[at].0, text))
+}
+
+/// Where each opening bracket closes, found in one pass.
+fn partners(nodes: &[ParseNode]) -> Vec<Option<usize>> {
+    let mut out = vec![None; nodes.len()];
+    let mut waiting = [const { Vec::new() }; PAIRS.len()];
+    for (at, node) in nodes.iter().enumerate() {
+        match pair(node) {
+            Some((kind, open, text)) if text == open => waiting[kind].push(at),
+            Some((kind, ..)) => {
+                if let Some(opened) = waiting[kind].pop() {
+                    out[opened] = Some(at);
+                }
             }
-            if within == 0 {
-                let inside = line(&nodes[1..at], room - 1)?;
-                let scripts = scripted(node, room)?;
-                return Ok(Some((format!("{left} {inside} {right}{scripts}"), at + 1)));
-            }
+            None => {}
         }
     }
-    let alone = if text == *open { left } else { right };
-    let scripts = scripted(&nodes[0], room)?;
+    out
+}
+
+/// A bracket with its partner and all between, or alone.
+fn bracketed(
+    nodes: &[ParseNode],
+    partner: Option<usize>,
+    tally: &mut Tally,
+    depth: usize,
+) -> Result<Option<(String, usize)>, Refusal> {
+    let Some((kind, open, text)) = pair(&nodes[0]) else {
+        return Ok(None);
+    };
+    tally.shows = true;
+    let (_, _, left, right) = PAIRS[kind];
+    if let Some(at) = partner
+        && sign(&nodes[0]).is_some()
+    {
+        let inside = line(&nodes[1..at], tally, depth + 1)?;
+        let scripts = scripted(&nodes[at], tally, depth)?;
+        return Ok(Some((format!("{left} {inside} {right}{scripts}"), at + 1)));
+    }
+    let alone = if text == open { left } else { right };
+    let scripts = scripted(&nodes[0], tally, depth)?;
     Ok(Some((format!("\\{alone}{scripts}"), 1)))
 }
 
 /// `node` in braces, whatever it holds.
-fn group(node: &ParseNode, room: usize) -> Result<String, Refusal> {
+fn group(node: &ParseNode, tally: &mut Tally, depth: usize) -> Result<String, Refusal> {
     Ok(braced(match node {
-        ParseNode::OrdGroup { body, .. } => line(body, room - 1)?,
-        other => line(std::slice::from_ref(other), room - 1)?,
+        ParseNode::OrdGroup { body, .. } => line(body, tally, depth + 1)?,
+        other => line(std::slice::from_ref(other), tally, depth + 1)?,
     }))
 }
 
@@ -541,25 +608,29 @@ fn braced(inside: String) -> String {
     format!("{{{inside}}}")
 }
 
-fn item(node: &ParseNode, room: usize) -> Result<Vec<(String, Kind)>, Refusal> {
+fn item(
+    node: &ParseNode,
+    tally: &mut Tally,
+    depth: usize,
+) -> Result<Vec<(String, Kind)>, Refusal> {
     let term = |text: String| Ok(vec![(text, Term)]);
     match node {
         ParseNode::Atom { text, .. }
         | ParseNode::MathOrd { text, .. }
-        | ParseNode::TextOrd { text, .. } => Ok(vec![shown(text)?]),
+        | ParseNode::TextOrd { text, .. } => Ok(vec![shown(text, tally)?]),
         ParseNode::Op {
             name: Some(name), ..
-        } => Ok(vec![shown(name)?]),
+        } => Ok(vec![shown(name, tally)?]),
         ParseNode::HtmlMathMl { mathml, .. } => {
             let text = innermost(mathml).ok_or(Refusal::Other)?;
-            Ok(vec![word(text).ok_or(Refusal::Other)?])
+            Ok(vec![told(text, tally)?.ok_or(Refusal::Other)?])
         }
         ParseNode::OrdGroup { body, .. } => match innermost(body) {
-            Some("\\varvdots") => Ok(vec![shown("\\varvdots")?]),
-            _ => term(group(node, room)?),
+            Some("\\varvdots") => Ok(vec![shown("\\varvdots", tally)?]),
+            _ => term(group(node, tally, depth)?),
         },
         ParseNode::SupSub { base, sup, sub, .. } => {
-            Ok(vec![with_scripts(base.as_deref(), sub, sup, room)?])
+            Ok(vec![with_scripts(base.as_deref(), sub, sup, tally, depth)?])
         }
         ParseNode::GenFrac {
             numer,
@@ -567,7 +638,8 @@ fn item(node: &ParseNode, room: usize) -> Result<Vec<(String, Kind)>, Refusal> {
             has_bar_line,
             ..
         } => {
-            let (above, below) = (group(numer, room)?, group(denom, room)?);
+            tally.shows = true;
+            let (above, below) = (group(numer, tally, depth)?, group(denom, tally, depth)?);
             term(if *has_bar_line {
                 format!("{{{above} over {below}}}")
             } else {
@@ -575,34 +647,43 @@ fn item(node: &ParseNode, room: usize) -> Result<Vec<(String, Kind)>, Refusal> {
             })
         }
         ParseNode::Sqrt { body, index, .. } => {
-            let body = group(body, room)?;
+            tally.shows = true;
+            let body = group(body, tally, depth)?;
             term(match index {
-                Some(index) => format!("{{nroot {} {body}}}", group(index, room)?),
+                Some(index) => format!("{{nroot {} {body}}}", group(index, tally, depth)?),
                 None => format!("{{sqrt {body}}}"),
             })
         }
         ParseNode::Accent { label, base, .. } => {
+            tally.shows = true;
             let (_, accent) = ACCENTS
                 .iter()
                 .find(|(name, _)| name == label)
                 .ok_or(Refusal::Other)?;
-            term(format!("{{{accent} {}}}", group(base, room)?))
+            term(format!("{{{accent} {}}}", group(base, tally, depth)?))
         }
-        ParseNode::Overline { body, .. } => term(format!("{{overline {}}}", group(body, room)?)),
-        ParseNode::Underline { body, .. } => term(format!("{{underline {}}}", group(body, room)?)),
+        ParseNode::Overline { body, .. } => {
+            tally.shows = true;
+            term(format!("{{overline {}}}", group(body, tally, depth)?))
+        }
+        ParseNode::Underline { body, .. } => {
+            tally.shows = true;
+            term(format!("{{underline {}}}", group(body, tally, depth)?))
+        }
         ParseNode::Text { body, .. } | ParseNode::OperatorName { body, .. } => {
-            term(format!("\"{}\"", words(body)?))
+            term(format!("\"{}\"", words(body, tally)?))
         }
-        ParseNode::Font { font, body, .. } => term(in_font(font, body, room)?),
+        ParseNode::Font { font, body, .. } => term(in_font(font, body, tally, depth)?),
         ParseNode::SpacingNode { .. } => term("~".into()),
         ParseNode::Kern { dimension, .. } => Ok(space(dimension.number, &dimension.unit)),
         ParseNode::LeftRight {
             body, left, right, ..
         } => {
             let (left, right) = (delimiter(left, true)?, delimiter(right, false)?);
+            tally.shows |= (left, right) != ("none", "none");
             let parts = body
                 .split(|node| matches!(node, ParseNode::Middle { .. }))
-                .map(|part| line(part, room - 1))
+                .map(|part| line(part, tally, depth + 1))
                 .collect::<Result<Vec<_>, _>>()?;
             for node in body {
                 if let ParseNode::Middle { delim, .. } = node
@@ -611,19 +692,31 @@ fn item(node: &ParseNode, room: usize) -> Result<Vec<(String, Kind)>, Refusal> {
                     return Err(Refusal::Command("\\middle".into()));
                 }
             }
+            tally.shows |= parts.len() > 1;
             let inside = parts.join(" mline ");
             term(format!("left {left} {inside} right {right}"))
         }
-        ParseNode::Array { body, .. } => term(matrix(body, room)?),
+        ParseNode::Array { body, .. } => term(matrix(body, tally, depth)?),
         _ => Err(Refusal::Other),
     }
 }
 
+/// A word of the tables, counted in.
+fn told(text: &str, tally: &mut Tally) -> Result<Option<(String, Kind)>, Refusal> {
+    let Some((star, kind)) = word(text) else {
+        return Ok(None);
+    };
+    tally.shows = true;
+    tally.spend(kind)?;
+    Ok(Some((star, kind)))
+}
+
 /// A sign as StarMath's word, letter or text.
-fn shown(text: &str) -> Result<(String, Kind), Refusal> {
-    if let Some(word) = word(text) {
+fn shown(text: &str, tally: &mut Tally) -> Result<(String, Kind), Refusal> {
+    if let Some(word) = told(text, tally)? {
         return Ok(word);
     }
+    tally.shows |= !text.trim().is_empty();
     let mut signs = text.chars();
     match (signs.next(), signs.next()) {
         (Some('"' | '\\'), None) => Err(Refusal::Sign(text.chars().next().unwrap_or('"'))),
@@ -645,7 +738,8 @@ fn with_scripts(
     base: Option<&ParseNode>,
     sub: &Option<Box<ParseNode>>,
     sup: &Option<Box<ParseNode>>,
-    room: usize,
+    tally: &mut Tally,
+    depth: usize,
 ) -> Result<(String, Kind), Refusal> {
     let limits = match base {
         Some(ParseNode::Op { limits, .. } | ParseNode::OperatorName { limits, .. }) => *limits,
@@ -654,7 +748,7 @@ fn with_scripts(
     let (text, kind) = match base {
         None => ("{}".to_string(), Term),
         Some(base) => {
-            let mut one = items(std::slice::from_ref(base), room - 1)?;
+            let mut one = items(std::slice::from_ref(base), tally, depth + 1)?;
             match one.len() {
                 1 => one.remove(0),
                 _ => (braced(joined(one)), Term),
@@ -669,11 +763,11 @@ fn with_scripts(
     };
     // A scripted plus or minus signs no operand.
     let kind = if kind == Sign { Binary } else { kind };
-    Ok((text + &scripts(marks, [sub, sup], room)?, kind))
+    Ok((text + &scripts(marks, [sub, sup], tally, depth)?, kind))
 }
 
 /// The letters of a `\text` or an operator's name.
-fn words(body: &[ParseNode]) -> Result<String, Refusal> {
+fn words(body: &[ParseNode], tally: &mut Tally) -> Result<String, Refusal> {
     let mut out = String::new();
     for node in body {
         let text = match node {
@@ -691,10 +785,16 @@ fn words(body: &[ParseNode]) -> Result<String, Refusal> {
             _ => out += text,
         }
     }
+    tally.shows |= !out.trim().is_empty();
     Ok(out)
 }
 
-fn in_font(font: &str, body: &ParseNode, room: usize) -> Result<String, Refusal> {
+fn in_font(
+    font: &str,
+    body: &ParseNode,
+    tally: &mut Tally,
+    depth: usize,
+) -> Result<String, Refusal> {
     let nodes = match body {
         ParseNode::OrdGroup { body, .. } => body.as_slice(),
         other => std::slice::from_ref(other),
@@ -703,13 +803,14 @@ fn in_font(font: &str, body: &ParseNode, room: usize) -> Result<String, Refusal>
         .iter()
         .map(|node| sign(node).filter(|text| text.chars().all(char::is_alphanumeric)))
         .collect::<Option<String>>();
+    tally.shows |= plain.as_ref().is_some_and(|plain| !plain.is_empty());
     Ok(match (font, plain.as_deref()) {
         ("mathbb", Some(set @ ("N" | "Z" | "Q" | "R" | "C"))) => format!("set{set}"),
         ("mathbb", _) => return Err(Refusal::Command("\\mathbb".into())),
         ("mathrm", Some(plain)) if !plain.is_empty() => format!("\"{plain}\""),
-        ("mathrm", _) => format!("{{nitalic {}}}", group(body, room)?),
-        ("mathbf", _) => format!("{{bold nitalic {}}}", group(body, room)?),
-        ("mathit", _) => format!("{{ital {}}}", group(body, room)?),
+        ("mathrm", _) => format!("{{nitalic {}}}", group(body, tally, depth)?),
+        ("mathbf", _) => format!("{{bold nitalic {}}}", group(body, tally, depth)?),
+        ("mathit", _) => format!("{{ital {}}}", group(body, tally, depth)?),
         _ => return Err(Refusal::Other),
     })
 }
@@ -745,9 +846,13 @@ fn delimiter(text: &str, left: bool) -> Result<&'static str, Refusal> {
 }
 
 /// Rows of cells, the short rows filled up.
-fn matrix(rows: &[Vec<ParseNode>], room: usize) -> Result<String, Refusal> {
+fn matrix(rows: &[Vec<ParseNode>], tally: &mut Tally, depth: usize) -> Result<String, Refusal> {
     let across = rows.iter().map(Vec::len).max().unwrap_or(0);
     if across == 0 {
+        return Ok("{}".into());
+    }
+    let cells = rows.len().checked_mul(across);
+    if cells.is_none_or(|cells| cells > CELLS) {
         return Err(Refusal::Other);
     }
     let rows = rows
@@ -755,7 +860,7 @@ fn matrix(rows: &[Vec<ParseNode>], room: usize) -> Result<String, Refusal> {
         .map(|row| {
             let mut cells = row
                 .iter()
-                .map(|cell| group(cell, room))
+                .map(|cell| group(cell, tally, depth))
                 .collect::<Result<Vec<_>, _>>()?;
             cells.resize(across, "{}".into());
             Ok(cells.join(" # "))
