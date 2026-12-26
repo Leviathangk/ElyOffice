@@ -181,6 +181,9 @@ fn rect_in(batch: &mut Events, what: &str, text: &str) -> Option<Rect> {
     })
 }
 
+/// Where Writer keeps a frame it has not laid out.
+const FAR_AWAY: i32 = i32::MAX - 20_000;
+
 /// Folds a selected object in, with its in-place edit.
 fn graphic_in(batch: &mut Events, writer: bool, text: &str) {
     if text == "INPLACE EXIT" {
@@ -191,7 +194,13 @@ fn graphic_in(batch: &mut Events, writer: bool, text: &str) {
         }
         return;
     }
-    batch.graphic = rect_in(batch, "graphic selection", text);
+    let frame = rect_in(batch, "graphic selection", text);
+    // Its place follows once it is laid out.
+    if frame.is_some_and(|(x, y, ..)| x >= FAR_AWAY || y >= FAR_AWAY) {
+        log::info!("lok-worker: a selected object has no place yet");
+        return;
+    }
+    batch.graphic = frame;
     batch.cropping = batch.graphic.is_some() && text.contains("\"isCropMode\": true");
     // Its start names the frame alone.
     if batch.graphic.is_some() && text.ends_with("\"INPLACE\"") {

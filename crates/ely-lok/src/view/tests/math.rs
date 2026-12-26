@@ -61,6 +61,8 @@ fn shown<'a>(
     })
     .expect("the formula queues");
     still(cx, &view, true);
+    let scroll = cx.update(|_, app| view.read(app).scroll);
+    assert_eq!(scroll, (0, 0), "a formula in sight scrolls nothing");
     (view, opened, cx)
 }
 

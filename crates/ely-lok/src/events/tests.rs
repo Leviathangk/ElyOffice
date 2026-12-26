@@ -71,6 +71,24 @@ fn malformed_formula_geometry_is_reported_and_cleared() {
     assert_eq!(slot.batch.text, TextAnchors::default());
 }
 
+/// A new formula's first report is Writer's far-away place.
+#[test]
+fn an_object_not_laid_out_is_told_with_its_place() {
+    let mut slot = Slot {
+        text: true,
+        ..Slot::default()
+    };
+    let told = |at: &str| format!(r#"{at}, 1640, 568, 0, {{"id":"1", "isMathObject": true}}"#);
+    record(&mut slot, GRAPHIC, &told("2147463647, 2147463647"));
+    assert_eq!((slot.batch.graphic, slot.batch.formula), (None, false));
+    record(&mut slot, GRAPHIC, &told("1418, 1418"));
+    assert_eq!(slot.batch.graphic, Some((1418, 1418, 1640, 568)));
+    assert!(slot.batch.formula);
+    record(&mut slot, GRAPHIC, &told("2147463647, 2147463647"));
+    assert_eq!(slot.batch.graphic, Some((1418, 1418, 1640, 568)));
+    assert!(slot.batch.faults.is_empty());
+}
+
 #[test]
 fn an_unreadable_rectangle_is_reported_never_swallowed() {
     let mut slot = Slot::default();
