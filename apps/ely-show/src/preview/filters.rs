@@ -10,6 +10,8 @@ use super::{
 const BARS: f32 = 64.0;
 /// The steps of a stair, as the kernel has them.
 const STAIR: usize = 11;
+/// The kernel's wheels.
+const BLADES: [usize; 5] = [1, 2, 3, 4, 8];
 
 /// Whether `run` opens its object so.
 pub fn opens(run: &Run) -> bool {
@@ -50,7 +52,7 @@ fn shown(kind: &str, direction: &str, p: f32, at: Place, page: (f32, f32)) -> Op
         }
         "diagonal-squares" => stair(direction, p)?,
         "wheel" => {
-            let blades = direction.parse().ok().filter(|blades| *blades > 0)?;
+            let blades = (direction.parse().ok()).filter(|blades| BLADES.contains(blades))?;
             // More blades cut a row more often.
             let rows = rows(at.3) / if blades > 2 { 2 } else { 1 };
             wheel(blades, p, rows, (at.2 * page.0, at.3 * page.1))
@@ -140,7 +142,6 @@ fn stair(direction: &str, p: f32) -> Option<Vec<Place>> {
 /// Blades opening clockwise from the top, in `rows` bars.
 fn wheel(blades: usize, p: f32, rows: usize, (w, h): (f32, f32)) -> Vec<Place> {
     use std::f32::consts::TAU;
-    let blades = blades.clamp(1, 8);
     let blade = TAU / blades as f32;
     // Turned from the top, clockwise; `y` runs down.
     let open = |x: f32, y: f32| x.atan2(-y).rem_euclid(TAU) % blade < blade * p;
@@ -345,6 +346,8 @@ mod tests {
             ("diagonal-squares", "left"),
             ("wheel", ""),
             ("wheel", "0"),
+            ("wheel", "5"),
+            ("wheel", "9"),
             ("dissolve-in", ""),
         ] {
             assert_eq!(
@@ -402,6 +405,9 @@ mod tests {
             (wheel(2.0), true),
             (letters(1.0), false),
             (letters(2.0), true),
+            (one("ooo-entrance-wipe", "from-left", 2.0, 1.0), false),
+            (one("ooo-exit-wipe", "to-left", 2.0, 1.0), false),
+            (one("ooo-entrance-wipe", "from-left", 2.0, 2.0), true),
         ] {
             for list in [[split.clone(), other.clone()], [other, split.clone()]] {
                 for t in [0.4, 1.6] {
@@ -417,7 +423,13 @@ mod tests {
             direction: "vertical-out".into(),
             ..letters(0.0)
         };
-        assert_eq!(seen(&[own], "7", 1.0), None);
+        let filled = Effect {
+            cells: Arc::default(),
+            ..own.clone()
+        };
+        for own in [own, filled] {
+            assert_eq!(seen(&[own], "7", 1.0), None);
+        }
     }
 
     /// The box's opening stays put as a paragraph flies in.

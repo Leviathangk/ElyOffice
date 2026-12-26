@@ -141,10 +141,10 @@ ooo-exit-wheel	no	filter pinWheelWipe
 ooo-exit-whip	no	moves or scales of its own
 ooo-exit-wipe	near
 ooo-exit-zoom	near
-ooo-motionpath-4-point-star	no	curved or relative path
-ooo-motionpath-5-point-star	no	curved or relative path
-ooo-motionpath-6-point-star	no	curved or relative path
-ooo-motionpath-8-point-star	no	curved or relative path
+ooo-motionpath-4-point-star	no	closed path
+ooo-motionpath-5-point-star	no	closed path
+ooo-motionpath-6-point-star	no	closed path
+ooo-motionpath-8-point-star	no	closed path
 ooo-motionpath-arc-down	no	curved or relative path
 ooo-motionpath-arc-left	no	curved or relative path
 ooo-motionpath-arc-right	no	curved or relative path
@@ -164,39 +164,39 @@ ooo-motionpath-curvy-star	no	curved or relative path
 ooo-motionpath-decaying-wave	no	curved or relative path
 ooo-motionpath-diagonal-down-right	drawn
 ooo-motionpath-diagonal-up-right	drawn
-ooo-motionpath-diamond	no	curved or relative path
+ooo-motionpath-diamond	no	closed path
 ooo-motionpath-down	drawn
-ooo-motionpath-equal-triangle	no	curved or relative path
+ooo-motionpath-equal-triangle	no	closed path
 ooo-motionpath-figure-8-four	no	curved or relative path
 ooo-motionpath-funnel	no	curved or relative path
 ooo-motionpath-heart	no	curved or relative path
 ooo-motionpath-heartbeat	no	curved or relative path
-ooo-motionpath-hexagon	no	curved or relative path
+ooo-motionpath-hexagon	no	closed path
 ooo-motionpath-horizontal-figure-8	no	curved or relative path
 ooo-motionpath-inverted-square	no	curved or relative path
 ooo-motionpath-inverted-triangle	no	curved or relative path
 ooo-motionpath-left	drawn
 ooo-motionpath-loop-de-loop	no	curved or relative path
 ooo-motionpath-neutron	no	curved or relative path
-ooo-motionpath-octagon	no	curved or relative path
+ooo-motionpath-octagon	no	closed path
 ooo-motionpath-oval	no	curved or relative path
-ooo-motionpath-parallelogram	no	curved or relative path
+ooo-motionpath-parallelogram	no	closed path
 ooo-motionpath-peanut	no	curved or relative path
-ooo-motionpath-pentagon	no	curved or relative path
+ooo-motionpath-pentagon	no	closed path
 ooo-motionpath-pointy-star	no	curved or relative path
 ooo-motionpath-right	drawn
-ooo-motionpath-right-triangle	no	curved or relative path
+ooo-motionpath-right-triangle	no	closed path
 ooo-motionpath-s-curve-1	no	curved or relative path
 ooo-motionpath-s-curve-2	no	curved or relative path
 ooo-motionpath-sine-wave	no	curved or relative path
 ooo-motionpath-spiral-left	no	curved or relative path
 ooo-motionpath-spiral-right	no	curved or relative path
 ooo-motionpath-spring	no	curved or relative path
-ooo-motionpath-square	no	curved or relative path
+ooo-motionpath-square	no	closed path
 ooo-motionpath-stairs-down	no	curved or relative path
 ooo-motionpath-swoosh	no	curved or relative path
 ooo-motionpath-teardrop	no	curved or relative path
-ooo-motionpath-trapezoid	no	curved or relative path
+ooo-motionpath-trapezoid	no	closed path
 ooo-motionpath-turn-down	no	curved or relative path
 ooo-motionpath-turn-down-right	no	curved or relative path
 ooo-motionpath-turn-up	no	curved or relative path

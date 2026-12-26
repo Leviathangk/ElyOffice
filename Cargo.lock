@@ -2699,6 +2699,7 @@ dependencies = [
  "log",
  "quick-xml",
  "serde_json",
+ "svgtypes",
  "tempfile",
 ]
 

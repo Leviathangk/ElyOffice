@@ -4,7 +4,10 @@ use std::{sync::Arc, time::Duration};
 
 use ely_lok::show::{Cell, Effect};
 
-use super::{filters, presets::look};
+use super::{
+    filters,
+    presets::{look, walked, wipes},
+};
 
 /// Four shares of the slide, or of an object.
 pub type Place = (f32, f32, f32, f32);
@@ -147,6 +150,11 @@ impl Run {
         self.lag(0).min(self.round - self.duration)
     }
 
+    /// Whether its units have turns, cut or not.
+    pub fn staggers(&self) -> bool {
+        !self.cells.is_empty() || self.round > self.duration
+    }
+
     /// When it last brought or took what starts `lag` in.
     fn turn(&self, t: i64, lag: i64) -> Option<(i64, bool)> {
         let (there, act) = match self.class.as_str() {
@@ -230,7 +238,11 @@ pub fn schedule(effects: &[Effect]) -> Vec<Run> {
             preset: effect.preset.clone(),
             class: effect.class.clone(),
             direction: effect.direction.clone(),
-            path: effect.path.clone(),
+            // Others may carry one, but do not follow it.
+            path: match effect.class.as_str() {
+                "entrance" | "exit" | "emphasis" => String::new(),
+                _ => effect.path.clone(),
+            },
             begin,
             end,
             over,
@@ -282,12 +294,12 @@ pub fn part_look(runs: &[Run], target: &Target, t: f64, (filter, part): (&Run, P
         t,
         target.own,
         of,
-        |run, p, at| match std::ptr::eq(run, filter) {
+        |run, p, at, moved| match std::ptr::eq(run, filter) {
             true => Look {
                 clip: part,
                 ..Look::SHOWN
             },
-            false => look(run, p, at),
+            false => look(run, p, at, moved),
         },
     )
 }
@@ -310,9 +322,9 @@ pub fn unit_look(
 pub fn opening<'a>(runs: &'a [Run], target: &Target, t: f64) -> Option<(&'a Run, f64, Place)> {
     let cutting = || {
         (runs.iter().filter(|run| run.acts(target.hash)))
-            .filter(|run| filters::opens(run) || !run.cells.is_empty())
+            .filter(|run| filters::opens(run) || wipes(run) || run.staggers())
     };
-    let run = cutting().find(|run| run.under_way(t) && run.cells.is_empty())?;
+    let run = cutting().find(|run| run.under_way(t) && filters::opens(run) && !run.staggers())?;
     // Beside another that cuts it fades, all its time.
     let before = |a: &Run, b: &Run| !a.endless && a.over <= b.begin;
     if cutting()
@@ -395,7 +407,7 @@ fn looks(
     t: f64,
     about: Place,
     of: impl Fn(&Run) -> (i64, (Place, u8)),
-    seen: impl Fn(&Run, f64, Place) -> Look,
+    seen: impl Fn(&Run, f64, Place, (f32, f32)) -> Look,
 ) -> Look {
     let now = ticks(t);
     let own = || runs.iter().filter(|run| run.acts(target.hash));
@@ -408,8 +420,10 @@ fn looks(
         ..Look::SHOWN
     };
     // An object stays where the path begun last took it.
+    let along = |run: &Run| run.progress(now, of(run).0);
     let path =
-        (own().filter(|run| !run.path.is_empty() && run.begin <= now)).max_by_key(|run| run.begin);
+        (own().filter(|run| !run.path.is_empty() && along(run) >= 0.0)).max_by_key(|run| run.begin);
+    let moved = path.map_or((0.0, 0.0), |path| walked(path, along(path)));
     let acting = |run: &&Run| match run.path.is_empty() {
         true => run.under_way(t),
         false => path.is_some_and(|path| std::ptr::eq(*run, path)),
@@ -417,7 +431,7 @@ fn looks(
     let mut parts: Vec<(u8, Place, Look)> = (own().filter(acting))
         .map(|run| {
             let (lag, (at, level)) = of(run);
-            (level, at, seen(run, run.progress(now, lag), at))
+            (level, at, seen(run, run.progress(now, lag), at, moved))
         })
         .collect();
     // Letters first, then what carries them, out to the shape.

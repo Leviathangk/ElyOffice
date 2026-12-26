@@ -189,6 +189,23 @@ fn main() {
         "the middle is {middle:?}"
     );
     assert!(side[0] < 50, "the side is {side:?}");
+    // Halfway through expanding it is narrower, not lower.
+    let expand = effect("ooo-entrance-expand", "entrance", 2.0);
+    let shot = shoot(Shot {
+        old: object(false),
+        new: plain([255, 0, 0, 255]),
+        preset: "cover-left",
+        runs: Some(timeline::schedule(&[expand])),
+    });
+    let spot = |x: f32, y: f32| {
+        let (w, h) = (shot.width() as f32, shot.height() as f32);
+        *shot.get_pixel((w * x) as u32, (h * y) as u32)
+    };
+    for y in [0.06, 0.5, 0.94] {
+        let (middle, side) = (spot(0.12, y), spot(0.01, y));
+        assert!(middle[0] > 80, "{y}: the middle is {middle:?}");
+        assert!(side[0] < 50, "{y}: the side is {side:?}");
+    }
     println!("compose: halfway frames show both slides in order; exits stay gone");
 }
 

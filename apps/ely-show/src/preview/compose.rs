@@ -3,7 +3,10 @@
 use std::sync::Arc;
 
 use ely_lok::show::Part;
-use gpui::{AnyElement, IntoElement, ParentElement as _, RenderImage, Styled as _, div, img, px};
+use gpui::{
+    AnyElement, IntoElement, ObjectFit, ParentElement as _, RenderImage, Styled as _,
+    StyledImage as _, div, img, px,
+};
 
 use super::{filters, timeline, transition, units};
 
@@ -135,7 +138,11 @@ fn moved(image: &Arc<RenderImage>, piece: units::Piece, (w, h): (Px, Px)) -> Any
     let ((l, t, r, b), area) = (look.clip, piece.area);
     let (x0, y0) = (l.max(area.0), t.max(area.1));
     let (x1, y1) = (r.min(area.2), b.min(area.3));
-    let picture = img(image.clone()).absolute().w(w * sx).h(h * sy);
+    // Its width and height may grow apart.
+    let picture = (img(image.clone()).object_fit(ObjectFit::Fill))
+        .absolute()
+        .w(w * sx)
+        .h(h * sy);
     div()
         .absolute()
         .left(w * (cx + (x0 - cx) * sx + look.shift.0))

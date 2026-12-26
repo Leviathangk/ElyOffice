@@ -1,5 +1,7 @@
 //! What each of the kernel's presets does to an object.
 
+use svgtypes::{PathParser, PathSegment};
+
 use super::timeline::{Look, Place, Run};
 
 /// The ease the kernel's presets mostly use.
@@ -48,8 +50,8 @@ fn wiped(direction: &str, p: f32, out: bool, (x, y, w, h): Place) -> Place {
     (low(l, x, w), low(t, y, h), high(r, x, w), high(b, y, h))
 }
 
-/// An entrance at progress `p`: 0 hidden, 1 in place.
-fn entrance(kind: &str, direction: &str, p: f32, at: Place) -> Look {
+/// An entrance at `p`; a path left it at `seat`.
+fn entrance(kind: &str, direction: &str, p: f32, (at, seat): (Place, Place)) -> Look {
     let p = ease(p.clamp(0.0, 1.0));
     let faded = Look {
         opacity: p,
@@ -59,7 +61,7 @@ fn entrance(kind: &str, direction: &str, p: f32, at: Place) -> Look {
     match kind {
         "appear" => Look::SHOWN,
         "fly-in" => {
-            let (across, down) = away(direction, at);
+            let (across, down) = away(direction, seat);
             Look {
                 shift: (across * left, down * left),
                 ..Look::SHOWN
@@ -91,7 +93,7 @@ fn entrance(kind: &str, direction: &str, p: f32, at: Place) -> Look {
 }
 
 /// An exit at progress `p`: its entrance backward, or nearly.
-fn exit(kind: &str, direction: &str, p: f32, at: Place) -> Look {
+fn exit(kind: &str, direction: &str, p: f32, (at, seat): (Place, Place)) -> Look {
     let entered = match kind {
         // The named side goes first, not last.
         "wipe" => {
@@ -106,7 +108,7 @@ fn exit(kind: &str, direction: &str, p: f32, at: Place) -> Look {
         "descend" => "ascend".to_string(),
         kind => kind.replace("-out", "-in"),
     };
-    entrance(&entered, direction, 1.0 - p, at)
+    entrance(&entered, direction, 1.0 - p, (at, seat))
 }
 
 fn between(from: f32, to: f32, p: f32) -> f32 {
@@ -221,14 +223,13 @@ fn along(path: &str, p: f32) -> Option<(f32, f32)> {
 /// The corners of straight lines; `None` for any other path.
 fn points(path: &str) -> Option<Vec<(f32, f32)>> {
     let mut points = Vec::new();
-    let mut words = path.split_whitespace();
-    while let Some(word) = words.next() {
-        let x = match word {
-            "M" if points.is_empty() => words.next()?,
-            "L" if !points.is_empty() => words.next()?,
+    for segment in PathParser::from(path) {
+        let (x, y) = match segment.ok()? {
+            PathSegment::MoveTo { abs: true, x, y } if points.is_empty() => (x, y),
+            PathSegment::LineTo { abs: true, x, y } => (x, y),
             _ => return None,
         };
-        points.push((x.parse().ok()?, words.next()?.parse().ok()?));
+        points.push((x as f32, y as f32));
     }
     (!points.is_empty()).then_some(points)
 }
@@ -240,13 +241,22 @@ pub fn kind(preset: &str) -> &str {
         .map_or("", |(_, kind)| kind)
 }
 
-/// What `run` at progress `p` makes of what lies `at`.
-pub fn look(run: &Run, p: f64, at: Place) -> Look {
+/// Whether `run` cuts its object as it plays.
+pub fn wipes(run: &Run) -> bool {
+    matches!(run.class.as_str(), "entrance" | "exit") && kind(&run.preset) == "wipe"
+}
+
+/// How far the path of `run` leads at progress `p`.
+pub fn walked(run: &Run, p: f64) -> (f32, f32) {
+    // Any but straight lines leaves the object as it is.
+    along(&run.path, p as f32).unwrap_or_default()
+}
+
+/// What `run` makes of `at`, `moved` by a path.
+pub fn look(run: &Run, p: f64, at: Place, moved: (f32, f32)) -> Look {
     if !run.path.is_empty() {
-        // Any but straight lines leaves the object as it is.
-        let shift = along(&run.path, p as f32).unwrap_or_default();
         return Look {
-            shift,
+            shift: walked(run, p),
             ..Look::SHOWN
         };
     }
@@ -255,11 +265,12 @@ pub fn look(run: &Run, p: f64, at: Place) -> Look {
         return Look::SHOWN;
     }
     let p = p as f32;
+    let seat = (at.0 + moved.0, at.1 + moved.1, at.2, at.3);
     match (run.class.as_str(), kind(&run.preset)) {
         ("entrance", kind) => {
-            paced(kind, p, at).unwrap_or_else(|| entrance(kind, &run.direction, p, at))
+            paced(kind, p, seat).unwrap_or_else(|| entrance(kind, &run.direction, p, (at, seat)))
         }
-        ("exit", kind) => exit(kind, &run.direction, p, at),
+        ("exit", kind) => exit(kind, &run.direction, p, (at, seat)),
         ("emphasis", "grow-and-shrink") => {
             let large = 1.0 + 0.5 * (1.0 - (2.0 * p - 1.0).abs());
             Look {
@@ -276,12 +287,15 @@ pub fn look(run: &Run, p: f64, at: Place) -> Look {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use ely_lok::show::Effect;
 
     use super::super::filters;
     use super::super::timeline::{
         object_look, schedule,
         tests::{AT, effect, target},
+        unit_look,
     };
     use super::*;
 
@@ -302,7 +316,23 @@ mod tests {
         let corner = "M 0 0 L 0.3 0 L 0.3 0.1";
         assert!(near(along(corner, 0.375), (0.15, 0.0)));
         assert!(near(along(corner, 0.875), (0.3, 0.05)));
-        for other in ["", "L 0 0", "M 0 0 C 0 0 1 1 2 2", "M 0", "M 0 0 L 1 x"] {
+        // Files need not space their words, nor repeat them.
+        for way in [
+            "M0 0 L0.3 0 L0.3 0.1",
+            "M 0 0 0.3 0 0.3,0.1",
+            "M0,0L.3,0,.3,.1",
+        ] {
+            assert!(near(along(way, 0.875), (0.3, 0.05)), "{way}");
+        }
+        for other in [
+            "",
+            "L 0 0",
+            "M 0 0 C 0 0 1 1 2 2",
+            "M 0",
+            "M 0 0 L 1 x",
+            "M 0 0 l 1 0",
+            "M 0 0 L 1 0 Z",
+        ] {
             assert_eq!(along(other, 0.5), None, "{other}");
         }
     }
@@ -412,8 +442,91 @@ mod tests {
         }
         let curve = schedule(&[path(0.0, "M 0 0 C 0 0 1 1 2 2")]);
         assert_eq!(object_look(&curve, &target("7", true), 0.5), Look::SHOWN);
-        // Letters go one by one, and stay too.
-        let letters = &runs[0];
-        assert_eq!(look(letters, -0.5, AT), Look::SHOWN);
+    }
+
+    /// A letter's path takes it once its turn has come.
+    #[test]
+    fn a_letter_waits_in_place_for_its_path() {
+        let runs = schedule(&[Effect {
+            hash: "7".into(),
+            path: "M 0.25 0 L 0.5 0".into(),
+            interval: 0.5,
+            by: 2,
+            units: 2,
+            cells: Arc::new([(1, 1, 1, 1, 0, 0), (3, 1, 1, 1, 0, 0)]),
+            ..effect("ooo-motionpath-right", "with", 1.0, 0.0)
+        }]);
+        let across = |unit, t| {
+            let look = unit_look(&runs, &target("7", true), t, (&runs[0], unit, AT));
+            look.shift.0
+        };
+        for (unit, t, want) in [
+            (0, 0.4, 0.0),
+            (0, 0.5, 0.25),
+            (1, 0.9, 0.0),
+            (1, 1.5, 0.375),
+            (1, 3.0, 0.5),
+        ] {
+            let seen = across(unit, t);
+            assert!((seen - want).abs() < 1e-5, "{unit} at {t}: {seen}");
+        }
+    }
+
+    /// Only a motion path is walked, whatever else has one.
+    #[test]
+    fn a_path_in_another_effect_moves_nothing() {
+        let with = |preset: &str, path: &str| {
+            let one = Effect {
+                hash: "7".into(),
+                path: path.into(),
+                ..effect(preset, "with", 1.0, 0.0)
+            };
+            schedule(&[one])
+        };
+        let wave = with("ooo-emphasis-wave", "M 0.0 0.0 L 0.0 -0.07213");
+        for t in [0.5, 2.0] {
+            assert_eq!(object_look(&wave, &target("7", true), t), Look::SHOWN);
+        }
+        for (preset, visible) in [("entrance-curve-up", false), ("exit-curve-down", true)] {
+            let runs = with(&format!("ooo-{preset}"), "M 0 0 C 0 0 1 1 2 2");
+            let look = object_look(&runs, &target("7", visible), 0.5);
+            assert!(
+                look.visible && (look.opacity - 0.5).abs() < 1e-4,
+                "{look:?}"
+            );
+        }
+    }
+
+    /// Flying starts and ends off the slide, path or no.
+    #[test]
+    fn what_a_path_moved_still_flies_all_the_way() {
+        let path = Effect {
+            hash: "7".into(),
+            path: "M 0 0 L 0.25 0.1".into(),
+            ..effect("ooo-motionpath-right", "with", 1.0, 0.0)
+        };
+        for (preset, direction, t, gone) in [
+            ("ooo-exit-fly-out", "to-left", 2.9999, (-1, 0)),
+            ("ooo-exit-fly-out", "to-bottom", 2.9999, (0, 1)),
+            ("ooo-entrance-fly-in", "from-right", 2.0001, (1, 0)),
+            ("ooo-entrance-flip", "", 2.0001, (0, -1)),
+        ] {
+            let fly = Effect {
+                hash: "7".into(),
+                direction: direction.into(),
+                ..effect(preset, "with", 1.0, 2.0)
+            };
+            let entering = preset.contains("entrance");
+            let look = object_look(&schedule(&[path.clone(), fly]), &target("7", !entering), t);
+            assert!(look.visible, "{preset}");
+            let (x, y) = (AT.0 + look.shift.0, AT.1 + look.shift.1);
+            let off = match gone {
+                (-1, _) => x + AT.2 < 0.01,
+                (1, _) => x > 0.99,
+                (_, -1) => y + AT.3 < 0.01,
+                _ => y > 0.99,
+            };
+            assert!(off, "{preset} {direction}: {x} {y}");
+        }
     }
 }
