@@ -13,10 +13,15 @@ const STAIR: usize = 11;
 /// The kernel's wheels.
 const BLADES: [usize; 5] = [1, 2, 3, 4, 8];
 
+/// Whether `run` is one of these, drawn here or not.
+pub fn named(run: &Run) -> bool {
+    let all = ["split", "random-bars", "diagonal-squares", "wheel"];
+    run.class == "entrance" && all.contains(&kind(&run.preset))
+}
+
 /// Whether `run` opens its object so.
 pub fn opens(run: &Run) -> bool {
-    run.class == "entrance"
-        && shown(kind(&run.preset), &run.direction, 0.0, ALL, (1.0, 1.0)).is_some()
+    named(run) && shown(kind(&run.preset), &run.direction, 0.0, ALL, (1.0, 1.0)).is_some()
 }
 
 /// The parts a filter shows of the layer at `t`.
@@ -415,6 +420,8 @@ mod tests {
         };
         for (other, drawn) in [
             (wheel.clone(), false),
+            // Nine blades are not drawn, yet a wheel.
+            (one("ooo-entrance-wheel", "9", 2.0, 0.0), false),
             (letters(0.0), false),
             (filled.clone(), false),
             // Letters set, but none there: still a filter.

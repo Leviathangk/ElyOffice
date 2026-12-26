@@ -302,8 +302,8 @@ fn only_fades(runs: &[Run], at: usize) -> bool {
     let mut others = (runs.iter().enumerate())
         .filter(|(n, _)| *n != at)
         .map(|(_, other)| other);
-    if filters::opens(run) {
-        let cuts = |other: &Run| other.staggers() || wipes(other) || filters::opens(other);
+    if filters::named(run) {
+        let cuts = |other: &Run| other.staggers() || wipes(other) || filters::named(other);
         return run.staggers()
             || others.any(|other| run.shares(other) && (!other.path.is_empty() || cuts(other)));
     }

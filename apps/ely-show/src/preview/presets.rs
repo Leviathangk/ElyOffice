@@ -486,6 +486,28 @@ mod tests {
         assert_eq!(length(&runs), 2.0, "all their turns still count");
     }
 
+    /// Nor does it keep the letters from another's turns.
+    #[test]
+    fn letters_take_turns_while_a_path_takes_them_along() {
+        let grow = Effect {
+            path: String::new(),
+            ..by_letter()
+        };
+        for (start, delay) in [("with", 0.0), ("with", 0.25), ("click", -1.0)] {
+            let grow = Effect {
+                preset: "ooo-emphasis-grow-and-shrink".into(),
+                class: "emphasis".into(),
+                start: start.into(),
+                delay,
+                ..grow.clone()
+            };
+            let runs = schedule(&[by_letter(), grow]);
+            let t = seconds(runs[1].begin) + 0.75;
+            let cut = staggered(&runs, "7", t).expect("letters grow");
+            assert_eq!(cut.class, "emphasis", "{start} {delay}");
+        }
+    }
+
     fn by_letter() -> Effect {
         Effect {
             hash: "7".into(),
