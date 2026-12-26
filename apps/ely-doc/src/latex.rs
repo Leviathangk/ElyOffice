@@ -1,10 +1,15 @@
 //! LaTeX to StarMath, for the formula box (#271).
 
-use ratex_lexer::Lexer;
-use ratex_parser::{ParseNode, parse};
+use ratex_lexer::{Lexer, token::Token};
+use ratex_parser::{ParseNode, parser::Parser};
 
-/// Groups in groups, past which a formula is refused.
-const DEEPEST: usize = 64;
+/// The steps the kernel's formula parser goes down at most.
+const STEPS: usize = 1500;
+/// The most of them a group and a sign take.
+const GROUP: usize = 24;
+const SIGN: usize = 3;
+/// More than it takes: a saved DOCX nests these deepest.
+const PREFIX: usize = 12;
 
 /// Why a formula has no StarMath.
 #[derive(Clone, Debug, PartialEq)]
@@ -15,6 +20,8 @@ pub enum Refusal {
     Sign(char),
     /// Not LaTeX, from this character on, counted from 1.
     Invalid(Option<usize>),
+    /// Nothing that shows.
+    Empty,
     Other,
 }
 
@@ -270,17 +277,44 @@ const EXPANDED: &[(&str, &str)] = &[
 
 /// `latex` in StarMath.
 pub fn starmath(latex: &str) -> Result<String, Refusal> {
-    known(latex)?;
-    let nodes = parse(latex).map_err(|why| {
-        let at = why.loc.and_then(|loc| latex.get(..loc.start));
+    let tokens = Lexer::new(latex).lex_all();
+    known(&tokens)?;
+    let inner = undelimited(latex);
+    let nodes = Parser::new(inner).parse().map_err(|why| {
+        // Well written, only nested past the parser's 32.
+        if why.message.contains("Recursion limit") {
+            return Refusal::Other;
+        }
+        let skipped = latex.find(inner).unwrap_or(0);
+        let at = why.loc.and_then(|loc| latex.get(..skipped + loc.start));
         Refusal::Invalid(at.map(|before| before.chars().count() + 1))
     })?;
-    line(&nodes, 0)
+    let chained: usize = tokens
+        .iter()
+        .map(|token| match listed(token.text.as_str()) {
+            Some((_, Binary | Sign)) => SIGN,
+            Some((_, Prefix)) => PREFIX,
+            _ => 0,
+        })
+        .sum();
+    let room = STEPS.saturating_sub(chained) / GROUP;
+    match line(&nodes, room)? {
+        nothing if nothing.is_empty() => Err(Refusal::Empty),
+        star => Ok(star),
+    }
+}
+
+/// The text within its pair of dollar signs, if any.
+fn undelimited(latex: &str) -> &str {
+    let text = latex.trim();
+    ["$$", "$"]
+        .iter()
+        .find_map(|mark| text.strip_prefix(mark)?.strip_suffix(mark))
+        .unwrap_or(text)
 }
 
 /// Refuses the first command or environment outside the tables.
-fn known(latex: &str) -> Result<(), Refusal> {
-    let tokens = Lexer::new(latex).lex_all();
+fn known(tokens: &[Token]) -> Result<(), Refusal> {
     for (at, token) in tokens.iter().enumerate() {
         let name = token.text.as_str();
         if name == "\\begin" || name == "\\end" {
@@ -338,10 +372,14 @@ fn listed(text: &str) -> Option<(String, Kind)> {
 }
 
 /// `nodes` as one StarMath expression, no operand missing.
-fn line(nodes: &[ParseNode], depth: usize) -> Result<String, Refusal> {
+fn line(nodes: &[ParseNode], room: usize) -> Result<String, Refusal> {
+    Ok(joined(items(nodes, room)?))
+}
+
+fn joined(items: Vec<(String, Kind)>) -> String {
     let mut words: Vec<String> = Vec::new();
     let (mut term, mut wanted) = (false, false);
-    for (text, kind) in items(nodes, depth)? {
+    for (text, kind) in items {
         if kind == Binary && !term {
             words.push("{}".into());
         }
@@ -352,28 +390,29 @@ fn line(nodes: &[ParseNode], depth: usize) -> Result<String, Refusal> {
     if wanted {
         words.push("{}".into());
     }
-    Ok(words.join(" "))
+    words.join(" ")
 }
 
-fn items(nodes: &[ParseNode], depth: usize) -> Result<Vec<(String, Kind)>, Refusal> {
-    if depth > DEEPEST {
+/// The words of `nodes`, nested `room` groups at most.
+fn items(nodes: &[ParseNode], room: usize) -> Result<Vec<(String, Kind)>, Refusal> {
+    if room == 0 {
         return Err(Refusal::Other);
     }
     let mut out = Vec::new();
     let mut at = 0;
     while let Some(node) = nodes.get(at) {
         let rest = &nodes[at..];
-        if let Some((text, used)) = number(rest, depth)? {
+        if let Some((text, used)) = number(rest, room)? {
             out.push((text, Term));
             at += used;
-        } else if let Some((text, used)) = bracketed(rest, depth)? {
+        } else if let Some((text, used)) = bracketed(rest, room)? {
             out.push((text, Term));
             at += used;
         } else if let ParseNode::Styling { body, .. } = node {
-            out.extend(items(body, depth + 1)?);
+            out.extend(items(body, room - 1)?);
             at += 1;
         } else {
-            out.extend(item(node, depth)?);
+            out.extend(item(node, room)?);
             at += 1;
         }
     }
@@ -390,23 +429,31 @@ fn sign(node: &ParseNode) -> Option<&str> {
     }
 }
 
-/// A node without its scripts, and the scripts in StarMath.
-fn scripted(node: &ParseNode, depth: usize) -> Result<(Option<&ParseNode>, String), Refusal> {
-    let ParseNode::SupSub { base, sup, sub, .. } = node else {
-        return Ok((Some(node), String::new()));
-    };
-    Ok((base.as_deref(), scripts(["_", "^"], [sub, sup], depth)?))
+/// The same, its scripts aside.
+fn bare(node: &ParseNode) -> Option<&str> {
+    match node {
+        ParseNode::SupSub { base, .. } => base.as_deref().and_then(sign),
+        other => sign(other),
+    }
+}
+
+/// The scripts of a node in StarMath.
+fn scripted(node: &ParseNode, room: usize) -> Result<String, Refusal> {
+    match node {
+        ParseNode::SupSub { sup, sub, .. } => scripts(["_", "^"], [sub, sup], room),
+        _ => Ok(String::new()),
+    }
 }
 
 fn scripts(
     marks: [&str; 2],
     nodes: [&Option<Box<ParseNode>>; 2],
-    depth: usize,
+    room: usize,
 ) -> Result<String, Refusal> {
     let mut out = String::new();
     for (mark, node) in marks.into_iter().zip(nodes) {
         if let Some(node) = node {
-            out += &format!(" {mark} {}", group(node, depth)?);
+            out += &format!(" {mark} {}", group(node, room)?);
         }
     }
     Ok(out)
@@ -418,7 +465,7 @@ fn digit(node: Option<&ParseNode>) -> Option<&str> {
 }
 
 /// Digits in a row, with the last one's scripts.
-fn number(nodes: &[ParseNode], depth: usize) -> Result<Option<(String, usize)>, Refusal> {
+fn number(nodes: &[ParseNode], room: usize) -> Result<Option<(String, usize)>, Refusal> {
     let mut text = String::new();
     let mut used = 0;
     while let Some(node) = nodes.get(used) {
@@ -445,18 +492,15 @@ fn number(nodes: &[ParseNode], depth: usize) -> Result<Option<(String, usize)>, 
     if let Some(node @ ParseNode::SupSub { base, .. }) = nodes.get(used)
         && let Some(figure) = digit(base.as_deref())
     {
-        let (_, scripts) = scripted(node, depth)?;
+        let scripts = scripted(node, room)?;
         return Ok(Some((format!("{text}{figure}{scripts}"), used + 1)));
     }
     Ok(Some((text, used)))
 }
 
 /// A bracket with its partner and all between, or alone.
-fn bracketed(nodes: &[ParseNode], depth: usize) -> Result<Option<(String, usize)>, Refusal> {
-    let (Some(first), scripts) = scripted(&nodes[0], depth)? else {
-        return Ok(None);
-    };
-    let Some(text) = sign(first) else {
+fn bracketed(nodes: &[ParseNode], room: usize) -> Result<Option<(String, usize)>, Refusal> {
+    let Some(text) = bare(&nodes[0]) else {
         return Ok(None);
     };
     let Some((open, close, left, right)) = PAIRS
@@ -465,11 +509,7 @@ fn bracketed(nodes: &[ParseNode], depth: usize) -> Result<Option<(String, usize)
     else {
         return Ok(None);
     };
-    let bare = |node: &ParseNode| match node {
-        ParseNode::SupSub { base, .. } => base.as_deref().and_then(sign).map(str::to_string),
-        other => sign(other).map(str::to_string),
-    };
-    if text == *open && scripts.is_empty() {
+    if text == *open && sign(&nodes[0]).is_some() {
         let mut within = 0;
         for (at, node) in nodes.iter().enumerate() {
             match bare(node) {
@@ -478,30 +518,30 @@ fn bracketed(nodes: &[ParseNode], depth: usize) -> Result<Option<(String, usize)
                 _ => continue,
             }
             if within == 0 {
-                let inside = line(&nodes[1..at], depth + 1)?;
-                let (_, scripts) = scripted(node, depth)?;
+                let inside = line(&nodes[1..at], room - 1)?;
+                let scripts = scripted(node, room)?;
                 return Ok(Some((format!("{left} {inside} {right}{scripts}"), at + 1)));
             }
         }
     }
     let alone = if text == *open { left } else { right };
+    let scripts = scripted(&nodes[0], room)?;
     Ok(Some((format!("\\{alone}{scripts}"), 1)))
 }
 
 /// `node` in braces, whatever it holds.
-fn group(node: &ParseNode, depth: usize) -> Result<String, Refusal> {
-    let inside = match node {
-        ParseNode::OrdGroup { body, .. } => line(body, depth + 1)?,
-        other => line(std::slice::from_ref(other), depth + 1)?,
-    };
-    Ok(if inside.is_empty() {
-        "{}".into()
-    } else {
-        format!("{{{inside}}}")
-    })
+fn group(node: &ParseNode, room: usize) -> Result<String, Refusal> {
+    Ok(braced(match node {
+        ParseNode::OrdGroup { body, .. } => line(body, room - 1)?,
+        other => line(std::slice::from_ref(other), room - 1)?,
+    }))
 }
 
-fn item(node: &ParseNode, depth: usize) -> Result<Vec<(String, Kind)>, Refusal> {
+fn braced(inside: String) -> String {
+    format!("{{{inside}}}")
+}
+
+fn item(node: &ParseNode, room: usize) -> Result<Vec<(String, Kind)>, Refusal> {
     let term = |text: String| Ok(vec![(text, Term)]);
     match node {
         ParseNode::Atom { text, .. }
@@ -516,10 +556,10 @@ fn item(node: &ParseNode, depth: usize) -> Result<Vec<(String, Kind)>, Refusal> 
         }
         ParseNode::OrdGroup { body, .. } => match innermost(body) {
             Some("\\varvdots") => Ok(vec![shown("\\varvdots")?]),
-            _ => term(group(node, depth)?),
+            _ => term(group(node, room)?),
         },
         ParseNode::SupSub { base, sup, sub, .. } => {
-            Ok(vec![with_scripts(base.as_deref(), sub, sup, depth)?])
+            Ok(vec![with_scripts(base.as_deref(), sub, sup, room)?])
         }
         ParseNode::GenFrac {
             numer,
@@ -527,7 +567,7 @@ fn item(node: &ParseNode, depth: usize) -> Result<Vec<(String, Kind)>, Refusal> 
             has_bar_line,
             ..
         } => {
-            let (above, below) = (group(numer, depth)?, group(denom, depth)?);
+            let (above, below) = (group(numer, room)?, group(denom, room)?);
             term(if *has_bar_line {
                 format!("{{{above} over {below}}}")
             } else {
@@ -535,9 +575,9 @@ fn item(node: &ParseNode, depth: usize) -> Result<Vec<(String, Kind)>, Refusal> 
             })
         }
         ParseNode::Sqrt { body, index, .. } => {
-            let body = group(body, depth)?;
+            let body = group(body, room)?;
             term(match index {
-                Some(index) => format!("{{nroot {} {body}}}", group(index, depth)?),
+                Some(index) => format!("{{nroot {} {body}}}", group(index, room)?),
                 None => format!("{{sqrt {body}}}"),
             })
         }
@@ -546,14 +586,14 @@ fn item(node: &ParseNode, depth: usize) -> Result<Vec<(String, Kind)>, Refusal> 
                 .iter()
                 .find(|(name, _)| name == label)
                 .ok_or(Refusal::Other)?;
-            term(format!("{{{accent} {}}}", group(base, depth)?))
+            term(format!("{{{accent} {}}}", group(base, room)?))
         }
-        ParseNode::Overline { body, .. } => term(format!("{{overline {}}}", group(body, depth)?)),
-        ParseNode::Underline { body, .. } => term(format!("{{underline {}}}", group(body, depth)?)),
+        ParseNode::Overline { body, .. } => term(format!("{{overline {}}}", group(body, room)?)),
+        ParseNode::Underline { body, .. } => term(format!("{{underline {}}}", group(body, room)?)),
         ParseNode::Text { body, .. } | ParseNode::OperatorName { body, .. } => {
             term(format!("\"{}\"", words(body)?))
         }
-        ParseNode::Font { font, body, .. } => term(in_font(font, body, depth)?),
+        ParseNode::Font { font, body, .. } => term(in_font(font, body, room)?),
         ParseNode::SpacingNode { .. } => term("~".into()),
         ParseNode::Kern { dimension, .. } => Ok(space(dimension.number, &dimension.unit)),
         ParseNode::LeftRight {
@@ -562,7 +602,7 @@ fn item(node: &ParseNode, depth: usize) -> Result<Vec<(String, Kind)>, Refusal> 
             let (left, right) = (delimiter(left, true)?, delimiter(right, false)?);
             let parts = body
                 .split(|node| matches!(node, ParseNode::Middle { .. }))
-                .map(|part| line(part, depth + 1))
+                .map(|part| line(part, room - 1))
                 .collect::<Result<Vec<_>, _>>()?;
             for node in body {
                 if let ParseNode::Middle { delim, .. } = node
@@ -574,7 +614,7 @@ fn item(node: &ParseNode, depth: usize) -> Result<Vec<(String, Kind)>, Refusal> 
             let inside = parts.join(" mline ");
             term(format!("left {left} {inside} right {right}"))
         }
-        ParseNode::Array { body, .. } => term(matrix(body, depth)?),
+        ParseNode::Array { body, .. } => term(matrix(body, room)?),
         _ => Err(Refusal::Other),
     }
 }
@@ -605,7 +645,7 @@ fn with_scripts(
     base: Option<&ParseNode>,
     sub: &Option<Box<ParseNode>>,
     sup: &Option<Box<ParseNode>>,
-    depth: usize,
+    room: usize,
 ) -> Result<(String, Kind), Refusal> {
     let limits = match base {
         Some(ParseNode::Op { limits, .. } | ParseNode::OperatorName { limits, .. }) => *limits,
@@ -614,21 +654,22 @@ fn with_scripts(
     let (text, kind) = match base {
         None => ("{}".to_string(), Term),
         Some(base) => {
-            let mut one = items(std::slice::from_ref(base), depth + 1)?;
-            match (one.pop(), one.is_empty()) {
-                (Some(item), true) => item,
-                _ => (group(base, depth)?, Term),
+            let mut one = items(std::slice::from_ref(base), room - 1)?;
+            match one.len() {
+                1 => one.remove(0),
+                _ => (braced(joined(one)), Term),
             }
         }
     };
-    let marks = match (limits, kind) {
-        (true, Prefix) => ["from", "to"],
-        (true, _) => ["csub", "csup"],
-        _ => ["_", "^"],
+    // Word gets no others; `to` takes in a minus.
+    let marks = if limits || kind == Prefix {
+        ["csub", "csup"]
+    } else {
+        ["_", "^"]
     };
     // A scripted plus or minus signs no operand.
     let kind = if kind == Sign { Binary } else { kind };
-    Ok((text + &scripts(marks, [sub, sup], depth)?, kind))
+    Ok((text + &scripts(marks, [sub, sup], room)?, kind))
 }
 
 /// The letters of a `\text` or an operator's name.
@@ -653,7 +694,7 @@ fn words(body: &[ParseNode]) -> Result<String, Refusal> {
     Ok(out)
 }
 
-fn in_font(font: &str, body: &ParseNode, depth: usize) -> Result<String, Refusal> {
+fn in_font(font: &str, body: &ParseNode, room: usize) -> Result<String, Refusal> {
     let nodes = match body {
         ParseNode::OrdGroup { body, .. } => body.as_slice(),
         other => std::slice::from_ref(other),
@@ -666,9 +707,9 @@ fn in_font(font: &str, body: &ParseNode, depth: usize) -> Result<String, Refusal
         ("mathbb", Some(set @ ("N" | "Z" | "Q" | "R" | "C"))) => format!("set{set}"),
         ("mathbb", _) => return Err(Refusal::Command("\\mathbb".into())),
         ("mathrm", Some(plain)) if !plain.is_empty() => format!("\"{plain}\""),
-        ("mathrm", _) => format!("{{nitalic {}}}", group(body, depth)?),
-        ("mathbf", _) => format!("{{bold nitalic {}}}", group(body, depth)?),
-        ("mathit", _) => format!("{{ital {}}}", group(body, depth)?),
+        ("mathrm", _) => format!("{{nitalic {}}}", group(body, room)?),
+        ("mathbf", _) => format!("{{bold nitalic {}}}", group(body, room)?),
+        ("mathit", _) => format!("{{ital {}}}", group(body, room)?),
         _ => return Err(Refusal::Other),
     })
 }
@@ -704,7 +745,7 @@ fn delimiter(text: &str, left: bool) -> Result<&'static str, Refusal> {
 }
 
 /// Rows of cells, the short rows filled up.
-fn matrix(rows: &[Vec<ParseNode>], depth: usize) -> Result<String, Refusal> {
+fn matrix(rows: &[Vec<ParseNode>], room: usize) -> Result<String, Refusal> {
     let across = rows.iter().map(Vec::len).max().unwrap_or(0);
     if across == 0 {
         return Err(Refusal::Other);
@@ -714,7 +755,7 @@ fn matrix(rows: &[Vec<ParseNode>], depth: usize) -> Result<String, Refusal> {
         .map(|row| {
             let mut cells = row
                 .iter()
-                .map(|cell| group(cell, depth))
+                .map(|cell| group(cell, room))
                 .collect::<Result<Vec<_>, _>>()?;
             cells.resize(across, "{}".into());
             Ok(cells.join(" # "))

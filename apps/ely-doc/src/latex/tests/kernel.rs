@@ -1,6 +1,6 @@
 //! What the kernel makes of every formula the tables give.
 
-use ely_lok::{Doc, Worker};
+use ely_lok::{Doc, Worker, review};
 
 use super::{samples, starmath};
 
@@ -24,6 +24,24 @@ fn blank(dir: &std::path::Path) -> Option<(Worker, Doc)> {
     Some((worker, doc))
 }
 
+/// Puts `star` over the last one, as the box does.
+fn insert(worker: &mut Worker, doc: &Doc, star: &str) {
+    worker
+        .run(doc, "formula.insert", &[star])
+        .unwrap_or_else(|error| panic!("{star}: {error}"));
+    let read = worker.values(doc, ".uno:Formula").expect("it reads back");
+    let read = review::formula(&read).expect("the reading parses");
+    assert_eq!(read.as_deref(), Some(star));
+}
+
+/// The document saved as `kind`.
+fn saved(worker: &mut Worker, doc: &Doc, dir: &std::path::Path, kind: &str) -> std::path::PathBuf {
+    let out = dir.join(format!("out.{kind}"));
+    doc.save_as(worker, &ely_lok::file_url(&out), kind)
+        .expect("the save works");
+    out
+}
+
 /// The dark and red pixels; an error is red.
 fn ink(worker: &mut Worker, doc: &Doc) -> (usize, usize) {
     let tile = doc.paint_tile(worker, TOP.0, TOP.1).expect("a tile");
@@ -44,24 +62,118 @@ fn every_command_of_the_tables_draws() {
         return;
     };
     let (empty, _) = ink(&mut worker, &doc);
-    let mut put = |formula: &str, index: &str| {
-        worker
-            .run(&doc, "text.formula", &[formula, "", index])
-            .unwrap_or_else(|error| panic!("{formula}: {error}"));
+    let mut put = |formula: &str| {
+        insert(&mut worker, &doc, formula);
         ink(&mut worker, &doc)
     };
-    assert_eq!(put("a", "").1, 0, "a plain letter has no red");
+    assert_eq!(put("a").1, 0, "a plain letter has no red");
     let mut wrong = Vec::new();
     for latex in samples() {
         let star = starmath(&latex).expect("the tables translate");
         // Each follows a broken one, whose mark must go.
-        assert!(put("a over", "1").1 > 0, "a broken formula has red");
-        let (dark, red) = put(&star, "1");
+        assert!(put("a over").1 > 0, "a broken formula has red");
+        let (dark, red) = put(&star);
         if red > 0 || dark <= empty {
             wrong.push(format!("{latex} as {star}: {dark} dark, {red} red"));
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// The limits end before what the operator takes.
+#[test]
+fn a_minus_after_the_limits_stays_out_of_them() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let Some((mut worker, doc)) = blank(dir.path()) else {
+        return;
+    };
+    for (latex, end) in [
+        (r"\sum_{i=1}^{n} -x", "</munderover>"),
+        (r"\int\limits_0^1 -x", "</munderover>"),
+        (r"\lim_{y\to0} -x", "</munder>"),
+    ] {
+        insert(&mut worker, &doc, &starmath(latex).expect("it translates"));
+        let out = saved(&mut worker, &doc, dir.path(), "fodt");
+        let xml = std::fs::read_to_string(&out).expect("the save reads");
+        let (limits, rest) = xml.split_once(end).expect(latex);
+        let minus = |math: &str| math.contains('\u{2212}') || math.contains(">-<");
+        assert!(!minus(limits) && minus(rest), "{latex}: {xml}");
+    }
+}
+
+/// Word's own operator carries the limits.
+#[test]
+fn word_gets_the_limits() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let Some((mut worker, doc)) = blank(dir.path()) else {
+        return;
+    };
+    for latex in [r"\sum_{q}^{w} x", r"\int_q^w x", r"\oint\nolimits_q^w x"] {
+        insert(&mut worker, &doc, &starmath(latex).expect("it translates"));
+        let out = saved(&mut worker, &doc, dir.path(), "docx");
+        let file = std::fs::File::open(&out).expect("the save opens");
+        let mut parts = zip::ZipArchive::new(file).expect("a package");
+        let body = parts.by_name("word/document.xml").expect("a body");
+        let xml = std::io::read_to_string(body).expect("the body reads");
+        let part = |name: &str| {
+            let (_, rest) = xml.split_once(&format!("<m:{name}>")).expect(latex);
+            rest.split_once(&format!("</m:{name}>")).expect(latex).0
+        };
+        assert!(part("sub").contains(">q<"), "{latex}: {xml}");
+        assert!(part("sup").contains(">w<"), "{latex}: {xml}");
+        assert!(!xml.contains("Hide"), "{latex}: {xml}");
+    }
+}
+
+/// The largest the translator lets go never ends the kernel.
+#[test]
+fn the_largest_formulas_go_in_and_open_again() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let Some((mut worker, doc)) = blank(dir.path()) else {
+        return;
+    };
+    for (open, middle, close) in [
+        ("x+", "x", ""),
+        (r"x\times ", "x", ""),
+        ("x=", "x", ""),
+        ("-", "x", ""),
+        (r"\neg ", "x", ""),
+        (r"\sum ", "x", ""),
+        (r"\int_a^b ", "x", ""),
+        ("(", "x", ")"),
+        ("(-", "x", ")"),
+        ("{-", "x", "}"),
+        ("x^{", "x", "}"),
+        (r"\sum_{", "x", "}x"),
+        (r"\sqrt{", "x", "}"),
+        (r"\sqrt[3]{-", "x", "}"),
+        (r"\frac{", "x", "}{2}"),
+        (r"\frac{2}{-\neg ", "x", "}"),
+        (r"\binom{", "x", "}{2}"),
+        (r"\mathbf{\hat{", "x", "}}"),
+        (r"\left(", "x", r"\right)"),
+        (r"\begin{pmatrix}-", "x", r"&y\\z\end{pmatrix}"),
+        (r"\binom{\sum\sum ", "x", "}{2}"),
+        (r"(\lim_a \int ", "x", ")"),
+        (r"\left(\sum_a^b \neg -", "x", r"\right)"),
+    ] {
+        let of = |n: usize| starmath(&format!("{}{middle}{}", open.repeat(n), close.repeat(n)));
+        let most = (1..).take_while(|n| of(*n).is_ok()).last().expect(open);
+        let star = of(most).expect("it translates");
+        insert(&mut worker, &doc, &star);
+        // An open file is not written over.
+        let place = tempfile::tempdir_in(dir.path()).expect("a temp dir");
+        for kind in ["docx", "fodt"] {
+            let out = saved(&mut worker, &doc, place.path(), kind);
+            let again = worker.load(&ely_lok::file_url(&out)).expect("it opens");
+            let list = worker.values(&again, review::FORMULAS).expect("a list");
+            let list = review::formulas(&list).expect("the list parses");
+            assert_eq!(list.len(), 1, "{open} {most} as {kind}");
+            if kind == "fodt" {
+                assert_eq!(list[0].as_deref(), Some(&*star), "{open} {most}");
+            }
+        }
+    }
 }
 
 /// The kernel spells no word out as a name.
@@ -74,13 +186,12 @@ fn every_word_of_the_tables_is_the_kernels() {
     let mut stars = vec!["a plusminuss b".to_string()];
     stars.extend((samples().iter()).map(|latex| starmath(latex).expect("it translates")));
     for star in &stars {
+        // `formula.insert` would replace the last one.
         worker
             .run(&doc, "text.formula", &[star, "", ""])
             .unwrap_or_else(|error| panic!("{star}: {error}"));
     }
-    let out = dir.path().join("out.fodt");
-    doc.save_as(&mut worker, &ely_lok::file_url(&out), "fodt")
-        .expect("the save works");
+    let out = saved(&mut worker, &doc, dir.path(), "fodt");
     let xml = std::fs::read_to_string(&out).expect("the save reads");
     let saved: Vec<&str> = xml.split("<draw:object>").skip(1).collect();
     assert_eq!(saved.len(), stars.len(), "each formula is saved");

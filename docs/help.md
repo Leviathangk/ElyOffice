@@ -114,15 +114,15 @@ ElyTable 开着、文件已打开时，别的程序（脚本、AI 代理）可�
 
 - 插入公式与编辑公式共用同一对话框，上方“写法”可选 StarMath（默认）或 LaTeX；写法由用户手动选择，不按内容猜测，切换写法不转换已输入文字。
 - LaTeX 仅作输入，确定时转为 StarMath 存入文档，再次打开编辑时显示 StarMath；命令行 `ely-doc formula insert` 与 `set` 仍只收 StarMath。
-- LaTeX 仅支持下列命令与环境，表外内容在框内报出首个不支持的名称并拒绝插入（文档不变）；不支持自定义宏（`\def`、`\newcommand`）与 `align`、`cases` 环境，`\mathbb` 仅支持 N、Z、Q、R、C，`\text` 内不能含英文双引号，嵌套超过 64 层拒绝。
+- LaTeX 仅支持下列命令与环境，表外内容在框内报出首个不支持的名称并拒绝插入（文档不变）；不支持自定义宏（`\def`、`\newcommand`）与 `align`、`cases` 环境，`\mathbb` 仅支持 N、Z、Q、R、C，`\text` 内不能含英文双引号。只有 `\!` 这类不显示内容的命令时按空公式处理、不能插入。花括号、分式、根号、上下标等嵌套超过 32 层（字体或重音叠用如 `\mathbf` 套 `\hat` 各算一层，矩阵嵌套约 8 层即达上限），成对括号超过约 60 层，或单条公式运算符与关系号超过约 490 个、大型运算与 `\neg` 合计超过约 120 个（叠加嵌套时上限更低）均拒绝，框内提示“无法转换此 LaTeX 公式。”，文档不变。
 - 结构：`\frac`、`\dfrac`、`\tfrac`、`\binom`、`\sqrt`、`\overline`、`\underline`、`\text`、`\operatorname`、`\mathrm`、`\mathbf`、`\mathit`、`\mathbb`、`\limits`、`\nolimits`、`\displaystyle`。
 - 运算与关系：常规符号 + - * / = < > |，以及 `\pm`、`\mp`、`\times`、`\cdot`、`\div`、`\ast`、`\oplus`、`\ominus`、`\otimes`、`\odot`、`\cup`、`\cap`、`\setminus`、`\land`、`\wedge`、`\lor`、`\vee`、`\neg`、`\lt`、`\gt`、`\ne`、`\neq`、`\le`、`\leq`、`\ge`、`\geq`、`\ll`、`\gg`、`\approx`、`\equiv`、`\sim`、`\simeq`、`\propto`、`\in`、`\notin`、`\ni`、`\subset`、`\subseteq`、`\supset`、`\supseteq`、`\mid`、`\parallel`、`\perp`、`\forall`、`\exists`、`\nabla`、`\partial`、`\infty`、`\emptyset`、`\hbar`、`\Re`、`\Im`、`\aleph`、`\circ`、`\|`、`\prime`、`\#`、`\%`、`\&`、`\_`、`\$`。
-- 大型运算：`\sum`、`\prod`、`\coprod`、`\int`、`\iint`、`\iiint`、`\oint`、`\lim`。
+- 大型运算：`\sum`、`\prod`、`\coprod`、`\int`、`\iint`、`\iiint`、`\oint`、`\lim`。它们的上下限一律画在符号正上、正下方（LaTeX 中积分默认在右侧），写 `\nolimits` 也不起作用，以免存成 DOCX 时上下限丢失。
 - 箭头与省略号：`\to`、`\rightarrow`、`\leftarrow`、`\uparrow`、`\downarrow`、`\Rightarrow`、`\implies`、`\Leftarrow`、`\Leftrightarrow`、`\iff`、`\ldots`、`\dots`、`\cdots`、`\vdots`、`\ddots`。
 - 函数名：`\sin`、`\cos`、`\tan`、`\cot`、`\sinh`、`\cosh`、`\tanh`、`\coth`、`\arcsin`、`\arccos`、`\arctan`、`\ln`、`\log`、`\exp`、`\sec`、`\csc`、`\lg`、`\arg`、`\deg`、`\dim`、`\ker`、`\det`、`\gcd`、`\max`、`\min`、`\sup`、`\inf`。
 - 希腊字母：`\alpha`、`\beta`、`\gamma`、`\delta`、`\epsilon`、`\zeta`、`\eta`、`\theta`、`\iota`、`\kappa`、`\lambda`、`\mu`、`\nu`、`\xi`、`\pi`、`\rho`、`\sigma`、`\tau`、`\upsilon`、`\phi`、`\chi`、`\psi`、`\omega`、`\varepsilon`、`\vartheta`、`\varpi`、`\varrho`、`\varsigma`、`\varphi`、`\Gamma`、`\Delta`、`\Theta`、`\Lambda`、`\Xi`、`\Pi`、`\Sigma`、`\Upsilon`、`\Phi`、`\Psi`、`\Omega`。
 - 重音：`\hat`、`\widehat`、`\tilde`、`\widetilde`、`\bar`、`\vec`、`\overrightarrow`、`\dot`、`\ddot`、`\check`、`\breve`、`\acute`、`\grave`。
-- 括号：`(`、`)`、`[`、`]`、`\{`、`\}`、`\langle`、`\rangle`、`\lfloor`、`\rfloor`、`\lceil`、`\rceil`，以及 `\left`、`\right`、`\middle`。
+- 括号：`(`、`)`、`[`、`]`、`\{`、`\}`、`\langle`、`\rangle`、`\lfloor`、`\rfloor`、`\lceil`、`\rceil`，以及 `\left`、`\right`、`\middle`（`\middle` 仅收 `|`，写其他分隔符会拒绝并提示不支持 `\middle`）。
 - 环境：`\begin`、`\end`、`\\`，支持 `matrix`、`pmatrix`、`bmatrix`、`vmatrix`、`Vmatrix`。
 - 间距：`\,`、`\:`、`\;`、`\!`、`\ `、`\quad`、`\qquad`。
 

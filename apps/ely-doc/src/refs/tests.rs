@@ -347,6 +347,7 @@ fn a_formula_box_says_what_it_cannot_take() {
     assert_eq!(key(false, " a over b "), Ok("a over b".into()));
     assert_eq!(key(false, " "), Err("doc.formula.empty"));
     assert_eq!(key(true, ""), Err("doc.formula.latex_empty"));
+    assert_eq!(key(true, r"\!"), Err("doc.formula.latex_empty"));
     let told = |text| formula_of(true, text).expect_err(text);
     for (text, key, argument) in [
         (r"\foo", "doc.formula.latex_command", ("name", r"\foo")),
@@ -357,6 +358,7 @@ fn a_formula_box_says_what_it_cannot_take() {
         ),
         (r#"\text{"}"#, "doc.formula.latex_sign", ("sign", "\"")),
         ("a}", "doc.formula.latex_invalid", ("at", "2")),
+        ("  a}", "doc.formula.latex_invalid", ("at", "4")),
     ] {
         assert_eq!(told(text), (key, Some((argument.0, argument.1.into()))));
     }

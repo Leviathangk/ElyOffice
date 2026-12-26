@@ -74,12 +74,10 @@ type Why = (&'static str, Option<(&'static str, String)>);
 
 /// The box's text in StarMath, or why not.
 pub(super) fn written(latex: bool, text: &str) -> Result<String, Why> {
-    let text = text.trim();
-    match (latex, text.is_empty()) {
-        (false, true) => Err(("doc.formula.empty", None)),
-        (true, true) => Err(("doc.formula.latex_empty", None)),
-        (false, false) => Ok(text.to_string()),
-        (true, false) => starmath(text).map_err(|refusal| match refusal {
+    match (latex, text.trim()) {
+        (false, "") => Err(("doc.formula.empty", None)),
+        (false, star) => Ok(star.to_string()),
+        (true, _) => starmath(text).map_err(|refusal| match refusal {
             Refusal::Command(name) => ("doc.formula.latex_command", Some(("name", name))),
             Refusal::Environment(name) => ("doc.formula.latex_environment", Some(("name", name))),
             Refusal::Sign(sign) => ("doc.formula.latex_sign", Some(("sign", sign.to_string()))),
@@ -87,6 +85,7 @@ pub(super) fn written(latex: bool, text: &str) -> Result<String, Why> {
                 ("doc.formula.latex_invalid", Some(("at", at.to_string())))
             }
             Refusal::Invalid(None) => ("doc.formula.latex_unread", None),
+            Refusal::Empty => ("doc.formula.latex_empty", None),
             Refusal::Other => ("doc.formula.latex_other", None),
         }),
     }

@@ -55,10 +55,11 @@ fn no_operand_is_missing() {
 
 #[test]
 fn limits_go_above_and_below() {
-    reads("\\sum_{i=1}^n i", "sum from {i = 1} to {n} i");
-    reads("\\int_0^1 f\\,dx", "int _ {0} ^ {1} f ` d x");
-    reads("\\int\\limits_0^1 f", "int from {0} to {1} f");
-    reads("\\lim_{x\\to0} f", "lim from {x rightarrow 0} f");
+    reads("\\sum_{i=1}^n i", "sum csub {i = 1} csup {n} i");
+    reads("\\int_0^1 f\\,dx", "int csub {0} csup {1} f ` d x");
+    reads("\\int\\limits_0^1 f", "int csub {0} csup {1} f");
+    reads("\\lim_{x\\to0} f", "lim csub {x rightarrow 0} f");
+    reads("\\sum^n -x", "sum csup {n} - x");
     reads("\\max_{x} f", "\"max\" csub {x} f");
     reads("\\log_2 x", "log _ {2} x");
 }
@@ -120,10 +121,50 @@ fn a_refusal_names_what_the_user_wrote() {
 }
 
 #[test]
+fn dollar_signs_and_spaces_around_it_count_only_as_places() {
+    for text in ["$ x+1 $", "$$x+1$$", " $x+1$ "] {
+        reads(text, "x + 1");
+    }
+    for (text, at) in [("  a}", 4), ("$a}$", 3), (" $$ a}$$", 6), (" $a", 2)] {
+        refuses(text, Refusal::Invalid(Some(at)));
+    }
+}
+
+#[test]
+fn what_shows_nothing_is_empty() {
+    for nothing in ["", "  ", "\\!", "\\displaystyle", "%a"] {
+        refuses(nothing, Refusal::Empty);
+    }
+    reads("a\\!", "a");
+}
+
+/// Twice the work a level would never end here.
+#[test]
+fn nested_scripts_are_told_once() {
+    let nested = |open: &str, close: &str| format!("{}x{}", open.repeat(30), close.repeat(30));
+    reads(&nested("x^{", "}"), &nested("x ^ {", "}"));
+    reads(&nested("(^{", "}"), &nested("\\( ^ {", "}"));
+}
+
+/// Too long a chain ends the kernel.
+#[test]
+fn too_many_operators_are_refused() {
+    let sum = |terms: usize| format!("{}x", "x+".repeat(terms));
+    assert!(starmath(&sum(400)).is_ok());
+    refuses(&sum(500), Refusal::Other);
+    assert!(starmath(&format!("{}x", "\\sum ".repeat(100))).is_ok());
+    refuses(&format!("{}x", "\\sum ".repeat(125)), Refusal::Other);
+    refuses(&format!("\\frac{{{}}}{{{}}}", sum(250), sum(250)), Refusal::Other);
+}
+
+#[test]
 fn deep_nesting_is_refused_not_followed() {
-    for (open, close) in [("{", "}"), ("(", ")"), ("\\sqrt{", "}")] {
-        let deep = format!("{}a{}", open.repeat(5000), close.repeat(5000));
-        assert!(starmath(&deep).is_err(), "{open}");
+    for (open, close) in [("{", "}"), ("(", ")"), ("\\sqrt{", "}"), ("x^{", "}")] {
+        let nested = |deep: usize| format!("{}a{}", open.repeat(deep), close.repeat(deep));
+        assert!(starmath(&nested(30)).is_ok(), "{open}");
+        for deep in [70, 5000] {
+            refuses(&nested(deep), Refusal::Other);
+        }
     }
     assert!(starmath(&"(".repeat(3000)).is_ok(), "alone, none is inside");
 }
